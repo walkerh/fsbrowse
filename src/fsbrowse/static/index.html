@@ -1,15 +1,42 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>fsb</title>
   <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/theme.js"></script>
 </head>
 <body>
-  <h1 id="path"></h1>
-  <p class="note">Placeholder listing; the real app arrives in milestone 2.</p>
-  <ul id="entries"></ul>
+  <header>
+    <nav id="crumbs" aria-label="Path"></nav>
+    <div class="controls">
+      <label title="Show hidden entries (.)">
+        <input type="checkbox" id="show-hidden"> Hidden
+      </label>
+      <label>
+        Theme
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </div>
+  </header>
+  <main>
+    <table id="listing">
+      <thead>
+        <tr>
+          <th data-key="name" class="name">Name</th>
+          <th data-key="size" class="size">Size</th>
+          <th data-key="mtime" class="mtime">Modified</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p id="status" role="status"></p>
+  </main>
   <script src="/static/app.js"></script>
 </body>
 </html>

@@ -5,8 +5,9 @@
 `fsbrowse` is one package with two commands:
 
 - `fsb`: a read-only, loopback-only web file browser (Jupyter-style token
-  launch), `server.py`. The server and API are done; the front end in
-  `static/` is a placeholder until milestone 2.
+  launch), `server.py`. The server and API are done. The front end in
+  `static/` (`app.js`, plus `theme.js`, which sets the theme before first
+  paint) has the list view; the viewers and other views are still to come.
 - `ftree`: a terminal directory tree, migrated from `walkerh/ftree`
   (`tree_cli.py`).
 

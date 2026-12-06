@@ -21,8 +21,9 @@ uv tool install git+https://github.com/walkerh/fsbrowse
 
 ## fsb
 
-**Under construction:** the server works, but the browser side is still a
-bare placeholder listing.
+**Under construction:** the list view works; file viewers, column and tree
+views, and the filter are still to come. Opening a file shows its raw text
+in a new tab.
 
 ```bash
 fsb                  # serve the current directory and open a browser tab
@@ -40,6 +41,22 @@ in `/proc`, `/sys`, or `/dev`, which hold pseudo-files rather than files.
 On a remote machine (e.g. a cluster login node), run `fsb --no-browser`
 there and forward the port from your laptop; `fsb` prints the exact `ssh -L`
 command. On Linux without a display it skips opening a browser on its own.
+
+### Keys
+
+Movement keys are positional: W/A/S/D means those physical keys on any
+layout (`,` `A` `O` `E` on Dvorak). `.` and `r` are the characters typed.
+
+| Key | Action |
+| --- | --- |
+| W, ↑ / S, ↓ | Move selection up / down |
+| Home / End, PgUp / PgDn | First / last, page up / down |
+| D, →, Enter | Open folder or file |
+| A, ←, Backspace | Go to parent |
+| `.` | Toggle hidden entries (dot-files, rule-hidden, gitignored) |
+| `r` | Reload the listing from disk |
+
+Click a column heading to sort by it; folders always come first.
 
 ## ftree
 

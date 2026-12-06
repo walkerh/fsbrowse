@@ -35,12 +35,12 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
 ## 2. List view
 
-- [ ] SPA shell, theme (light/dark/system), breadcrumbs, `#/path` routing;
+- [x] SPA shell, theme (light/dark/system), breadcrumbs, `#/path` routing;
       encode each path segment with `encodeURIComponent` in hashes and API
       URLs, so names containing `%`, `#`, or `?` round-trip
-- [ ] List view, natural sort, folders first, show-hidden toggle, count of
+- [x] List view, natural sort, folders first, show-hidden toggle, count of
       hidden entries (a gitignored directory may show nothing otherwise)
-- [ ] Keyboard navigation (positional and mnemonic bindings), `r` reload
+- [x] Keyboard navigation (positional and mnemonic bindings), `r` reload
 
 ## 3. Source and Markdown viewers
 

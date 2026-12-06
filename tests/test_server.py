@@ -4,6 +4,7 @@ removed (see CLAUDE.md)."""
 import http.client
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -556,6 +557,20 @@ def test_index_and_static_assets(srv):
     assert b"/static/app.js" in body
     _, headers, _ = request(srv, "/static/app.js")
     assert headers["Content-Type"] == "text/javascript; charset=utf-8"
+
+
+def test_index_assets_exist_and_are_csp_clean(srv):
+    """Every asset index.html names is served, and nothing is inline (the
+    app CSP has no 'unsafe-inline', so inline code would silently not run)."""
+    _, _, body = request(srv, "/")
+    html = body.decode()
+    refs = re.findall(r'(?:src|href)="(/static/[^"]+)"', html)
+    assert "/static/app.js" in refs
+    for ref in refs:
+        assert request(srv, ref)[0] == 200, ref
+    assert not re.search(r"<script(?![^>]*\ssrc=)[^>]*>", html)
+    assert "<style" not in html
+    assert not re.search(r"\s(style|on\w+)=", html)
 
 
 def test_unknown_route_is_404(srv):
