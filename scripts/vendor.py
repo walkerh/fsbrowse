@@ -110,6 +110,20 @@ PACKAGES = [
             },
         ],
     },
+    {
+        "name": "tabulator",
+        "version": "6.7.1",
+        "tarball": "https://registry.npmjs.org/tabulator-tables/-/"
+        "tabulator-tables-6.7.1.tgz",
+        "integrity": "sha512-6CMy17XdemQaIdg1BOqD5K6nzF2xoD47eRNiBYJBK+QrLWji7sgu"
+        "kyPjKXYrjRdWLwbGENdUsiAYJrNS3XeUfw==",
+        # No runtime dependencies, so nothing is bundled.
+        "files": {
+            "package/dist/js/tabulator.min.js": "tabulator.min.js",
+            "package/dist/css/tabulator.min.css": "tabulator.min.css",
+            "package/LICENSE": "LICENSE",
+        },
+    },
 ]
 
 

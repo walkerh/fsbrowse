@@ -14,3 +14,4 @@ file.
 | mdurl (bundled in markdown-it) | 2.1.0 | https://registry.npmjs.org/mdurl/-/mdurl-2.1.0.tgz |
 | punycode.js (bundled in markdown-it) | 2.3.1 | https://registry.npmjs.org/punycode.js/-/punycode.js-2.3.1.tgz |
 | uc.micro (bundled in markdown-it) | 3.0.0 | https://registry.npmjs.org/uc.micro/-/uc.micro-3.0.0.tgz |
+| tabulator | 6.7.1 | https://registry.npmjs.org/tabulator-tables/-/tabulator-tables-6.7.1.tgz |
