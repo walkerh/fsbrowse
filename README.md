@@ -21,8 +21,8 @@ uv tool install git+https://github.com/walkerh/fsbrowse
 
 ## fsb
 
-**Under construction:** the server works, but the browser side is still a
-bare placeholder listing.
+List, column, and tree views of a directory, with source, Markdown, TSV
+and CSV table, and image viewers, and HTML pages opened in their own tab.
 
 ```bash
 fsb                  # serve the current directory and open a browser tab
@@ -40,6 +40,77 @@ in `/proc`, `/sys`, or `/dev`, which hold pseudo-files rather than files.
 On a remote machine (e.g. a cluster login node), run `fsb --no-browser`
 there and forward the port from your laptop; `fsb` prints the exact `ssh -L`
 command. On Linux without a display it skips opening a browser on its own.
+
+### Keys
+
+Movement keys are positional: W/A/S/D means those physical keys on any
+layout (`,` `A` `O` `E` on Dvorak). `/`, `.`, `r`, `f`, `c`, `?`, and the
+digits are the characters typed.
+
+| Key | Action |
+| --- | --- |
+| W, ↑ / S, ↓ | Move selection up / down |
+| Home / End, PgUp / PgDn | First / last, page up / down |
+| D, →, Enter | Open folder or file |
+| A, ←, Backspace | Go to parent |
+| `/` | Filter by name; Enter keeps the filter, Esc clears it |
+| `.` | Toggle hidden entries (dot-files, rule-hidden, gitignored) |
+| `r` | Reload the listing from disk |
+| `f` | Maximize the column or tree view's preview (toggle) |
+| `c` | Copy the selection's absolute path (also the Copy path button) |
+| `1` / `2` / `3` | List / column / tree view |
+| `?` | Show the keys (also the `?` button); Esc, Q, or `?` closes |
+
+To change them, run `fsb --write-keys`. It writes
+`~/.config/fsb/keys.toml` (under `$XDG_CONFIG_HOME` if set) listing every
+action with its default keys, commented out; it will not overwrite an
+existing file unless you add `--force`. Uncomment and edit the actions you
+want to change; the rest keep their defaults, and with no file at all you
+get the defaults above. For example:
+
+```toml
+up = ["KeyK", "ArrowUp"]     # positional: the K key's place
+down = ["KeyJ", "ArrowDown"]
+help = "h"                   # one character: the character typed
+```
+
+A one-character key is the character typed; a longer name is a
+[`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/UI_Events/Keyboard_event_code_values)
+(a key's place on the keyboard). `[]` unbinds an action. Esc always
+closes. `fsb` refuses to start if the file names an unknown action or key,
+or binds one key to two actions.
+
+Click a column heading to sort by it; folders always come first.
+
+The filter matches any part of a name, ignoring case, as you type; ↑ and
+↓ move the selection without leaving the box. It filters the current
+folder in the list view, the selection's column in the column view, and
+every open folder in the tree view (keeping the folders that hold a
+match). Opening another folder clears it.
+
+Copy path copies the selected entry's path (in the list view, the folder
+itself when it is empty) as you launched `fsb`, symlinks not resolved.
+Paste it into Chrome's address bar to open a page with JavaScript working,
+which `fsb`'s own Page tab cannot run, or into an SSH session on a
+cluster.
+
+In a file viewer, W/S, the arrows, and PgUp/PgDn scroll; A, ←, Backspace,
+or Esc goes back to the listing; `r` reloads the file. Files over 2 MiB
+show their first 2 MiB with a "Load all" button. Markdown renders without
+raw HTML and never loads remote images.
+
+The View menu, or `1`, `2`, `3`, switches between the list, column, and
+tree views (remembered across launches). In the column view, W/S move within a column and A/D
+between columns; selecting a file previews it on the right. D, →, or
+Enter on a file moves the keys into the preview to scroll it; A, ←, or
+Esc returns to the columns. Only the deepest columns that fit are shown,
+so the preview keeps most of the width. `f` (or the Full button)
+maximizes the preview whenever it has the keys, until pressed again.
+
+The tree view has the same preview. D or → opens a folder, and on an
+open folder steps into it; A or ← closes an open folder, else goes to
+the folder above. Clicking a folder's arrow opens or closes it. Stubs
+(`.git`, `.venv`, `node_modules`, ...) open only when asked.
 
 ## ftree
 

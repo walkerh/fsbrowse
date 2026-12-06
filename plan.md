@@ -3,6 +3,9 @@
 Milestones from [docs/SPEC.md](docs/SPEC.md). Delete this file when all
 milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
+Sections 0 to 6 and Copy path make up the MVP, released as 0.1.0. The
+unchecked items in sections 7 and 8 are post-MVP.
+
 ## 0. Port ftree into the package
 
 - [x] Seed repo from `walkerh/ftree` history
@@ -35,37 +38,100 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
 ## 2. List view
 
-- [ ] SPA shell, theme (light/dark/system), breadcrumbs, `#/path` routing;
+- [x] SPA shell, theme (light/dark/system), breadcrumbs, `#/path` routing;
       encode each path segment with `encodeURIComponent` in hashes and API
       URLs, so names containing `%`, `#`, or `?` round-trip
-- [ ] List view, natural sort, folders first, show-hidden toggle, count of
+- [x] List view, natural sort, folders first, show-hidden toggle, count of
       hidden entries (a gitignored directory may show nothing otherwise)
-- [ ] Keyboard navigation (positional and mnemonic bindings), `r` reload
+- [x] Keyboard navigation (positional and mnemonic bindings), `r` reload
+- [x] Type column: Name | Type | Size | Modified, front-end only (every
+      field needed is already in the entry). Short kinds: "Folder" for
+      directories; for files a label map over `lang` ("Python", "Shell",
+      "Markdown", "JSON", ...), else the uppercased extension ("TSV",
+      "PDF", "TOML"), else "File". The `xml` and `ini` ids defer to the
+      extension, since they also cover `.html`, `.svg`, `.toml`. Kind only, no trait suffixes:
+      executable and stub keep their row styles, and a symlink shows its
+      target's kind (Name already shows `→ target`); a broken or blocked
+      link is "Link", and a pipe, socket, or device is "Other". Not
+      "binary": that needs a sniff per file, which only `/api/stat` does.
+      Sortable by type then name, still folders-first. The column and tree
+      views reuse the same kind function
+- [x] Filter (`/`): substring of the name in the list view's folder, the
+      column view's selected column, and the tree's open folders; Esc
+      clears it, and it clears itself when its scope changes
 
 ## 3. Source and Markdown viewers
 
-- [ ] Vendor script with pinned versions and checksums
-- [ ] highlight.js viewer: line numbers, soft-wrap toggle
-- [ ] markdown-it viewer: GFM, `html: false`, link rules, source toggle
-- [ ] Truncation notice and load-all; images; metadata panel
+- [x] Vendor script with pinned versions and checksums
+- [x] highlight.js viewer: line numbers, soft-wrap toggle
+- [x] markdown-it viewer: GFM, `html: false`, link rules, source toggle
+- [x] Truncation notice and load-all; images; metadata panel
 
 ## 4. TSV table viewer
 
-- [ ] Tabulator viewer: sort, per-column and global filters, header detection
+- [x] Tabulator viewer: sort, per-column and global filters, header detection
 
 ## 5. Column and tree views
 
-- [ ] Column view with preview pane
-- [ ] Tree view, lazy loading, stubs never auto-expanded
-- [ ] View switching (1/2/3, Ctrl+1/2/3)
+- [x] Column view with preview pane (a View menu for now; the keys come
+      with view switching)
+- [x] Tree view, lazy loading, stubs never auto-expanded (with the
+      column view's preview pane, now shared in `preview.js`)
+- [x] View switching (1/2/3 and the View menu; no modifier variant, since
+      Ctrl, Cmd, and Alt plus a digit switch desktops or tabs)
 
 ## 6. Keymap and help
 
-- [ ] Keymap config object; optional `~/.config/fsb/keys.toml`
-- [ ] `?` overlay showing keys as labelled on the user's layout
+- [x] Keymap config object (`keymap.py`, served in `/api/config`); optional
+      `~/.config/fsb/keys.toml` overriding it per action, and
+      `fsb --write-keys [--force]` to write one with the defaults
+      commented out
+- [x] `?` overlay showing keys as labelled on the user's layout (also a
+      header button; Esc, Q, or `?` closes it)
 
-## 7. Later
+## 7. More viewers
+
+Each loosens something in the SPEC's "Untrusted file content" section, so
+settle the design (and update the SPEC, tests, and mutation check) before
+coding.
+
+- [x] HTML: a "Page" link opens the file in its own tab under `/site/CAP/`
+      (whole-root capability in the path, `sandbox` with no scripts, loads
+      only from this server). See the SPEC's "Pages in their own tab"
+- [ ] SVG: both code and image, so an Image/Source toggle like Markdown's.
+      An SVG loaded through `<img>` runs no script and fetches nothing, so
+      the risk is only a direct visit to `/api/raw`. Candidate: serve
+      `image/svg+xml` only when `Sec-Fetch-Dest: image`, otherwise keep
+      `text/plain`; the `sandbox` CSP stays either way.
+- [ ] PDF: open in a separate tab with the browser's own viewer (not
+      embedded: the app CSP has `frame-src 'none'` and `object-src 'none'`).
+      Check whether that viewer runs under `CSP: sandbox` on `/api/raw`; if
+      not, decide how narrow an exemption for `application/pdf` can be
+- [ ] Mermaid: fenced ` ```mermaid ` blocks in Markdown, and `.mmd` files
+      (with a source toggle). mermaid.js is large, and its SVG output relies
+      on inline `<style>`, which the app CSP blocks. Candidate: render with
+      `securityLevel: "strict"` and show the SVG through `<img>` from a
+      `blob:` URL (adds `blob:` to `img-src`); check whether it needs
+      `unsafe-eval`
+- [x] Copy path: a button (and the `c` key) that copies an absolute path
+      with `navigator.clipboard` (available: loopback is a secure context).
+      In the viewer it copies the file's path; in a directory view, the
+      selected entry's path, or the current directory's when nothing is
+      selected (a button by the breadcrumbs). Directories copy without a
+      trailing slash. Shown always, local or remote: pasted into Chrome it
+      opens a local file with the browser's own handling, so pages that
+      need JavaScript (e.g. Sphinx search, which `/site/` cannot run) work;
+      on a cluster it is a path to paste into an SSH session. The API was
+      root-relative, so this exposes the root's absolute path to the
+      front end for the first time: settled as `root` in the new `/api/config`
+      (which also carries the keymap that `/api/keys` did).
+      A lexical path (root joined with the browsed path), not the resolved
+      one, so symlinked directories copy as browsed
+
+## 8. Later
 
 - [ ] Textual TUI sharing `scan.py`, `rules.py`, `lang.py`
-- [ ] Playwright smoke tests
+- [ ] Playwright smoke tests. Include a TSV whose header and cells hold
+      markup with an `onerror` handler, asserting it shows as text and runs
+      nothing (the text-node formatters are untested until then)
 - [ ] Rewrite `docs/SPEC.md` as `docs/DESIGN.md`

@@ -18,9 +18,16 @@ import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit, urlunsplit
 
-from fsbrowse.lang import detect, is_binary
+from fsbrowse.keymap import (
+    KeymapError,
+    config_path,
+    default_keymap,
+    load_keymap,
+    write_config,
+)
+from fsbrowse.lang import SNIFF_BYTES, detect, is_binary, looks_binary
 from fsbrowse.scan import Entry, list_dir, make_entry, mark_gitignored
 
 BIND_HOST = "127.0.0.1"
@@ -59,6 +66,24 @@ ACTIVE_TYPES = {
     "text/xml",
     "text/xsl",
 }
+# Pages opened in their own tab (an HTML tree such as Sphinx docs), served
+# under /site/CAP/. Sandboxed, so no script runs and the page has an opaque
+# origin; loads only from this server ({origin}), so no tracking pixels.
+SITE_CSP = "; ".join(
+    [
+        "sandbox",
+        "default-src 'none'",
+        "style-src {origin} 'unsafe-inline'",
+        "img-src {origin} data:",
+        "font-src {origin}",
+        "media-src {origin}",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+    ]
+)
+# Types /site/ serves as themselves; everything else as /api/raw would.
+SITE_TYPES = {"text/html", "application/xhtml+xml", "text/css", "image/svg+xml"}
 STATIC_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".html": "text/html; charset=utf-8",
@@ -73,6 +98,8 @@ def main(argv=None):
     args = parse_args(argv)
     # Show the URL promptly even when stdout is a pipe or log file.
     sys.stdout.reconfigure(line_buffering=True)
+    if args.write_keys:
+        return write_keys(args.force)
     root = Path(args.path)
     if not root.is_dir():
         print(f"fsb: not a directory: {root}", file=sys.stderr)
@@ -83,7 +110,12 @@ def main(argv=None):
             file=sys.stderr,
         )
         raise SystemExit(2)
-    httpd = make_server(root, args.port)
+    try:
+        keymap = load_keymap()
+    except KeymapError as e:
+        print(f"fsb: bad keymap: {e}", file=sys.stderr)
+        raise SystemExit(2) from None
+    httpd = make_server(root, args.port, keymap)
     url = launch_url(httpd)
     print(f"Serving {httpd.root}")
     print(f"    {url}")
@@ -118,11 +150,31 @@ def parse_args(argv=None):
     parser.add_argument(
         "--no-browser", action="store_true", help="Do not open a web browser"
     )
+    parser.add_argument(
+        "--write-keys",
+        action="store_true",
+        help=f"Write {config_path()} with the default keys, commented out, and exit",
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="With --write-keys: overwrite the file"
+    )
     return parser.parse_args(argv)
 
 
-def make_server(root: Path, port: int = 0) -> "FsbServer":
-    return FsbServer(root, port)
+def write_keys(force: bool):
+    try:
+        path = write_config(force=force)
+    except FileExistsError as e:
+        print(f"fsb: {e.filename} exists (--force overwrites it)", file=sys.stderr)
+        raise SystemExit(1) from None
+    print(f"Wrote {path}")
+
+
+def make_server(
+    root: Path, port: int = 0, keymap: list[dict] | None = None
+) -> "FsbServer":
+    """`keymap` defaults to the built-in one (no user file)."""
+    return FsbServer(root, port, keymap or default_keymap())
 
 
 def launch_url(httpd: "FsbServer") -> str:
@@ -150,12 +202,19 @@ def print_tunnel_hint(httpd: "FsbServer"):
 class FsbServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, root: Path, port: int = 0):
+    def __init__(self, root: Path, port: int, keymap: list[dict]):
         super().__init__((BIND_HOST, port), Handler)
         self.root = root.resolve()
+        # The root as launched, for copied paths: absolute, but symlinks
+        # kept, so a path reads as browsed. Never used to open files.
+        self.launch_root = Path(os.path.abspath(root))
+        self.keymap = keymap
         self.port = self.server_address[1]
         self.token = secrets.token_urlsafe(32)
         self.session = secrets.token_urlsafe(32)
+        # Grants read access to the tree through /site/ URLs, for pages
+        # whose requests carry no cookie (see Handler.site).
+        self.site_cap = secrets.token_urlsafe(32)
         # Cookies are not port-scoped; the port keeps instances apart.
         self.cookie_name = f"fsb_{self.port}"
 
@@ -174,6 +233,7 @@ class Handler(BaseHTTPRequestHandler):
     error_content_type = "text/plain; charset=utf-8"
     error_message_format = "%(code)d %(message)s\n"
     csp = APP_CSP
+    corp = "same-origin"
     headers_done = False  # set once a response has started
 
     # Methods
@@ -203,6 +263,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self.host_ok():
                 raise RequestError(403, "Forbidden: bad Host header")
             url = urlsplit(self.path)
+            if url.path.startswith("/site/"):
+                return self.site(url.path)
             query = parse_qs(url.query, keep_blank_values=True)
             if "token" in query:
                 return self.exchange_token(url, query)
@@ -225,6 +287,12 @@ class Handler(BaseHTTPRequestHandler):
             self.api_stat(query)
         elif path == "/api/raw":
             self.api_raw(query)
+        elif path == "/api/page":
+            self.api_page(query)
+        elif path == "/api/config":
+            self.send_json(
+                {"root": str(self.server.launch_root), "keys": self.server.keymap}
+            )
         elif path.startswith("/static/"):
             self.send_static(path.removeprefix("/static/"))
         else:
@@ -246,12 +314,7 @@ class Handler(BaseHTTPRequestHandler):
             f"{self.server.cookie_name}={self.server.session}; "
             "HttpOnly; SameSite=Strict; Path=/"
         )
-        self.send_response(302)
-        self.send_header("Location", location)
-        self.send_header("Set-Cookie", cookie)
-        self.send_header("Content-Length", "0")
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
+        self.send_redirect(location, {"Set-Cookie": cookie})
 
     def has_session(self) -> bool:
         for header in self.headers.get_all("Cookie") or []:
@@ -296,28 +359,53 @@ class Handler(BaseHTTPRequestHandler):
             raise RequestError(400, "Not a file")
         download = query_value(query, "download") == "1"
         cap = 0 if download else parse_max_bytes(query)
-        try:
-            f = path.open("rb")
-        except OSError:
-            raise RequestError(403, "Forbidden: unreadable") from None
-        with f:
-            size = os.fstat(f.fileno()).st_size
-            length = size if cap == 0 else min(size, cap)
-            self.csp = RAW_CSP
-            self.send_response(200)
-            self.send_header("Content-Type", raw_content_type(path))
-            self.send_header("Content-Length", str(length))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Fsb-Size", str(size))
-            self.send_header("X-Fsb-Truncated", "1" if length < size else "0")
-            if download:
-                filename = quote(path.name)
-                self.send_header(
-                    "Content-Disposition", f"attachment; filename*=UTF-8''{filename}"
-                )
-            self.end_headers()
-            if self.command != "HEAD":
-                copy_bytes(f, self.wfile, length)
+        headers = {}
+        if download:
+            filename = quote(path.name)
+            headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{filename}"
+        self.csp = RAW_CSP
+        self.send_file(path, raw_content_type, cap, headers)
+
+    def api_page(self, query):
+        """Redirect to the file's /site/ URL, to open it as a page."""
+        rel = normalize_rel(query_value(query, "path"))
+        if not self.confine(rel).is_file():
+            raise RequestError(400, "Not a file")
+        self.send_redirect(f"/site/{self.server.site_cap}/{quote(rel)}")
+
+    # Pages
+
+    def site(self, url_path: str):
+        """A file of an HTML tree, at a path-style URL so the page's relative
+        links, stylesheets, and images resolve. Authorized by the capability
+        in the path, not the cookie: the sandbox gives the page an opaque
+        origin, so the browser sends its requests without the SameSite
+        cookie."""
+        cap, _, rest = url_path.removeprefix("/site/").partition("/")
+        if not same_secret(cap, self.server.site_cap):
+            raise RequestError(403, "Forbidden")
+        rel = normalize_rel(unquote(rest))
+        path = self.confine(rel)
+        if path.is_dir():
+            if not url_path.endswith("/"):
+                return self.send_redirect(url_path + "/")
+            path = self.confine(posixpath.join(rel, "index.html"))
+        if not path.is_file():
+            raise RequestError(400, "Not a file")
+        self.csp = SITE_CSP.format(origin=self.origin())
+        self.corp = "cross-origin"  # the page's own origin is opaque
+        self.send_file(path, site_content_type)
+
+    def origin(self) -> str:
+        """This server as the browser addressed it (through an SSH tunnel,
+        the port is the forwarded one). Only an allowed hostname and a
+        numeric port get through, since the result goes into a header."""
+        host = self.headers["Host"]
+        hostname = hostname_of(host)
+        port = host.strip().rpartition(":")[2]
+        if not (port.isascii() and port.isdigit()):
+            port = str(self.server.port)
+        return f"http://{hostname}:{port}"
 
     def entry_json(self, e: Entry) -> dict:
         target_type = None
@@ -355,6 +443,39 @@ class Handler(BaseHTTPRequestHandler):
 
     # Responses
 
+    def send_file(self, path: Path, content_type, cap: int = 0, headers=None):
+        """Stream a regular file, at most `cap` bytes (0: all). The type
+        comes from `content_type(path, first_bytes)`."""
+        try:
+            f = path.open("rb")
+        except OSError:
+            raise RequestError(403, "Forbidden: unreadable") from None
+        with f:
+            size = os.fstat(f.fileno()).st_size
+            length = size if cap == 0 else min(size, cap)
+            head = f.read(SNIFF_BYTES)
+            f.seek(0)
+            self.send_response(200)
+            self.send_header("Content-Type", content_type(path, head))
+            self.send_header("Content-Length", str(length))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Fsb-Size", str(size))
+            self.send_header("X-Fsb-Truncated", "1" if length < size else "0")
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
+            self.end_headers()
+            if self.command != "HEAD":
+                copy_bytes(f, self.wfile, length)
+
+    def send_redirect(self, location: str, headers=None):
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+
     def send_static(self, rel: str):
         path = confine(STATIC_DIR.resolve(), rel)
         if not path.is_file():
@@ -387,7 +508,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Cross-Origin-Resource-Policy", self.corp)
         super().end_headers()
 
     def log_message(self, format, *args):
@@ -456,11 +577,24 @@ def parse_max_bytes(query: dict) -> int:
     return value
 
 
-def raw_content_type(path: Path) -> str:
+def raw_content_type(path: Path, head: bytes) -> str:
+    """Images keep their type; other text, by name or by content (LICENSE,
+    .toml, .lock), is plain text; the remaining binaries keep theirs."""
     ctype = guess_type(path)
     if ctype in ACTIVE_TYPES or ctype.startswith("text/"):
         return "text/plain; charset=utf-8"
-    return ctype
+    if ctype.startswith("image/") or looks_binary(head):
+        return ctype
+    return "text/plain; charset=utf-8"
+
+
+def site_content_type(path: Path, head: bytes) -> str:
+    """Pages, stylesheets, and SVG as themselves (the sandbox keeps them
+    script-less); scripts and the rest as for /api/raw."""
+    ctype = guess_type(path)
+    if ctype in SITE_TYPES:
+        return ctype
+    return raw_content_type(path, head)
 
 
 def guess_type(path: Path) -> str:

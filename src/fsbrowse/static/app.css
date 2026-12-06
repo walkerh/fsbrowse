@@ -1,8 +1,835 @@
-body {
-  font-family: system-ui, sans-serif;
-  margin: 2rem;
+/* Theme: data-theme on <html> is system (default), light, or dark. */
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #1e1f22);
+  --fg: light-dark(#1f2328, #d8dade);
+  --muted: light-dark(#6e7781, #8b929b);
+  --border: light-dark(#d0d7de, #3a3d42);
+  --header-bg: light-dark(#f6f8fa, #26282c);
+  --link: light-dark(#0b57d0, #8ab4f8);
+  --dir: light-dark(#0b57d0, #8ab4f8);
+  --exec: light-dark(#1a7f37, #7ee787);
+  --error: light-dark(#cf222e, #ff7b72);
+  --selected-bg: light-dark(#dbe9ff, #2f3f5c);
+  --selected-inactive-bg: light-dark(#e8eaed, #34373c);
+  --hover-bg: light-dark(#f3f6fa, #2a2d32);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --code-bg: light-dark(#f6f8fa, #26282c);
+  --notice-bg: light-dark(#fff8c5, #3b3420);
+  /* Syntax colours (GitHub-like), for highlight.js classes. */
+  --hl-keyword: light-dark(#cf222e, #ff7b72);
+  --hl-title: light-dark(#8250df, #d2a8ff);
+  --hl-constant: light-dark(#0550ae, #79c0ff);
+  --hl-string: light-dark(#0a3069, #a5d6ff);
+  --hl-builtin: light-dark(#953800, #ffa657);
+  --hl-comment: light-dark(#6e7781, #8b949e);
+  --hl-tag: light-dark(#116329, #7ee787);
+  --hl-bullet: light-dark(#953800, #f2cc60);
+  --hl-add-fg: light-dark(#116329, #aff5b4);
+  --hl-add-bg: light-dark(#dafbe1, #033a16);
+  --hl-del-fg: light-dark(#82071e, #ffdcd7);
+  --hl-del-bg: light-dark(#ffebe9, #67060c);
 }
 
-.note {
-  color: gray;
+[hidden] {
+  display: none !important;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Layout: fixed header, scrolling listing. */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--header-bg);
+}
+
+main {
+  flex: 1;
+  overflow: auto;
+}
+
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+/* Breadcrumbs */
+
+#crumbs {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+}
+
+#crumbs [aria-current="page"] {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.controls {
+  display: flex;
+  gap: 1rem;
+  white-space: nowrap;
+}
+
+#copy-path {
+  white-space: nowrap;
+}
+
+#filter {
+  width: 12rem;
+  font: inherit;
+}
+
+/* A brief message, e.g. what Copy path copied */
+
+#toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  max-width: min(40rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--header-bg);
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+}
+
+#toast.error {
+  color: var(--error);
+}
+
+/* Listing */
+
+#listing {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+#listing th {
+  position: sticky;
+  top: 0;
+  padding: 0.3rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+#listing th[aria-sort="ascending"]::after {
+  content: " ▲";
+}
+
+#listing th[aria-sort="descending"]::after {
+  content: " ▼";
+}
+
+#listing td {
+  padding: 0.15rem 1rem;
+  white-space: nowrap;
+}
+
+#listing tbody tr {
+  scroll-margin-top: 2rem; /* keep clear of the sticky header */
+}
+
+#listing tbody tr:hover {
+  background: var(--hover-bg);
+}
+
+#listing tbody tr.selected {
+  background: var(--selected-bg);
+}
+
+#listing .name {
+  width: 100%;
+  font-family: var(--mono);
+}
+
+#listing td.name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#listing td.kind {
+  color: var(--muted);
+}
+
+#listing .size,
+#listing .mtime {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#listing .is-dir td.name > a {
+  color: var(--dir);
+  font-weight: 600;
+}
+
+#listing .exec td.name > a {
+  color: var(--exec);
+}
+
+#listing .target,
+#listing .stub td.name::after {
+  color: var(--muted);
+}
+
+#listing .stub td.name::after {
+  content: "  (stub)";
+}
+
+#listing tr.hidden {
+  opacity: 0.55;
+}
+
+#listing tr.blocked td.name > span,
+#listing tr.type-other td.name > span {
+  color: var(--muted);
+  font-style: italic;
+}
+
+#status {
+  margin: 0.75rem 1rem;
+  color: var(--muted);
+}
+
+#status.error {
+  color: var(--error);
+}
+
+/* Column and tree views: the columns or the tree, then the preview. Each
+   part scrolls on its own; a very narrow window scrolls the whole sideways. */
+
+main.split-mode {
+  overflow: hidden;
+}
+
+#split-view {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+}
+
+#split-view.maximized #columns,
+#split-view.maximized #tree {
+  display: none;
+}
+
+#columns {
+  display: flex;
+  flex: none;
+}
+
+.column {
+  flex: none;
+  box-sizing: border-box;
+  width: 13rem;
+  height: 100%;
+  margin: 0;
+  padding: 0.25rem 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  list-style: none;
+  font-family: var(--mono);
+}
+
+/* The tree keeps 40% of the width whether or not a preview shows, so it
+   does not jump as the selection moves between files and folders. */
+#tree {
+  flex: 0 0 40%;
+  box-sizing: border-box;
+  min-width: 16rem;
+  height: 100%;
+  margin: 0;
+  padding: 0.25rem 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  list-style: none;
+  font-family: var(--mono);
+}
+
+#tree a {
+  padding-left: calc(0.4rem + var(--depth, 0) * 1.1rem);
+}
+
+#tree .twisty {
+  flex: none;
+  width: 1ch;
+  color: var(--muted);
+}
+
+/* Rows, in columns and the tree */
+
+:is(.column, #tree) a {
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 0.15rem;
+  padding-inline-end: 0.6rem;
+  color: var(--fg);
+}
+
+.column a {
+  padding-inline-start: 0.6rem;
+}
+
+:is(.column, #tree) a:hover {
+  background: var(--hover-bg);
+  text-decoration: none;
+}
+
+:is(.column, #tree) .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.column .is-dir a::after {
+  content: "›";
+  color: var(--muted);
+}
+
+.column .stub a::after {
+  content: "stub ›";
+}
+
+#tree .stub a::after {
+  content: "stub";
+  color: var(--muted);
+}
+
+:is(.column, #tree) li.selected a {
+  background: var(--selected-bg);
+}
+
+.column:not(.focused) li.selected a,
+#split-view.preview-focus li.selected a {
+  background: var(--selected-inactive-bg);
+}
+
+:is(.column, #tree) .is-dir .label {
+  color: var(--dir);
+  font-weight: 600;
+}
+
+:is(.column, #tree) .exec .label {
+  color: var(--exec);
+}
+
+:is(.column, #tree) li.hidden {
+  opacity: 0.55;
+}
+
+:is(.column, #tree) li.blocked .label,
+:is(.column, #tree) li.type-other .label {
+  color: var(--muted);
+  font-style: italic;
+}
+
+:is(.column, #tree) .note {
+  padding: 0.3rem 0.6rem;
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+}
+
+#preview {
+  flex: 1 1 0;
+  min-width: 20rem;
+  height: 100%;
+  overflow: auto;
+}
+
+#preview .viewer-bar {
+  flex-wrap: wrap;
+}
+
+/* The Full toggle belongs to the preview, not the full-page viewer. */
+#toggle-max {
+  display: none;
+}
+
+#preview #toggle-max {
+  display: inline-block;
+}
+
+#split-view.preview-focus #preview {
+  outline: 2px solid var(--selected-bg);
+  outline-offset: -2px;
+}
+
+#preview.stale #viewer {
+  opacity: 0.5;
+}
+
+#preview-status {
+  margin: 0.75rem 1rem;
+  color: var(--error);
+}
+
+/* Key help */
+
+#help {
+  max-width: 40rem;
+  max-height: 85vh;
+  padding: 1rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#help::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+#help h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+#help table {
+  border-collapse: collapse;
+}
+
+#help td {
+  padding: 0.2rem 0.75rem 0.2rem 0;
+  vertical-align: top;
+}
+
+#help td.keys {
+  white-space: nowrap;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.2em;
+  padding: 0 0.35em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--header-bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+}
+
+.help-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.help-close-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0;
+}
+
+/* Viewer */
+
+.viewer-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.viewer-bar .spacer {
+  flex: 1;
+}
+
+button {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--header-bg);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+button[aria-pressed="true"] {
+  background: var(--selected-bg);
+}
+
+#notice {
+  margin: 0;
+  padding: 0.4rem 1rem;
+  background: var(--notice-bg);
+}
+
+#notice button {
+  margin-left: 0.5rem;
+}
+
+#table-filter {
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+/* Tables: the viewer fills the main area and Tabulator scrolls inside it
+   (its virtual rendering needs a fixed height). Colours follow the theme. */
+
+#viewer.table-mode {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+#viewer.table-mode #viewer-body {
+  flex: 1;
+  min-height: 0;
+}
+
+#viewer-body .table-view {
+  height: 100%;
+}
+
+#viewer-body .tabulator {
+  border: 0;
+  background: var(--bg);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+#viewer-body .tabulator .tabulator-header,
+#viewer-body .tabulator .tabulator-header .tabulator-col {
+  border-color: var(--border);
+  background: var(--header-bg);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+#viewer-body .tabulator .tabulator-header .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover {
+  background: var(--hover-bg);
+}
+
+#viewer-body .tabulator .tabulator-header-filter input {
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-weight: normal;
+}
+
+#viewer-body .tabulator .tabulator-tableholder .tabulator-table {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#viewer-body .tabulator .tabulator-row {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+#viewer-body .tabulator .tabulator-row.tabulator-row-even {
+  background: var(--header-bg);
+}
+
+#viewer-body .tabulator .tabulator-row.tabulator-selectable:hover {
+  background: var(--hover-bg);
+}
+
+#viewer-body .tabulator .tabulator-row .tabulator-cell {
+  border-color: var(--border);
+}
+
+#viewer-body .tabulator .tabulator-placeholder-contents {
+  color: var(--muted);
+}
+
+/* Source: one .line per line; numbers come from a CSS counter. */
+
+.code {
+  --gutter: calc(var(--digits, 1) * 1ch + 1.5rem);
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 1rem 0.5rem 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.45;
+  counter-reset: line;
+}
+
+.code .line {
+  display: grid;
+  grid-template-columns: var(--gutter) max-content;
+  counter-increment: line;
+}
+
+.code .line::before {
+  content: counter(line);
+  padding-right: 1rem;
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+}
+
+.code .lc {
+  white-space: pre;
+  tab-size: 4;
+}
+
+.code.wrap {
+  width: auto;
+}
+
+.code.wrap .line {
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+}
+
+.code.wrap .lc {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* highlight.js token classes */
+
+.hljs-keyword,
+.hljs-doctag,
+.hljs-meta .hljs-keyword,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_ {
+  color: var(--hl-keyword);
+}
+
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+  color: var(--hl-title);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-operator,
+.hljs-variable,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--hl-constant);
+}
+
+.hljs-regexp,
+.hljs-string,
+.hljs-meta .hljs-string {
+  color: var(--hl-string);
+}
+
+.hljs-built_in,
+.hljs-symbol {
+  color: var(--hl-builtin);
+}
+
+.hljs-comment,
+.hljs-code,
+.hljs-formula {
+  color: var(--hl-comment);
+}
+
+.hljs-name,
+.hljs-quote,
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+  color: var(--hl-tag);
+}
+
+.hljs-subst {
+  color: var(--fg);
+}
+
+.hljs-section {
+  color: var(--hl-constant);
+  font-weight: bold;
+}
+
+.hljs-bullet {
+  color: var(--hl-bullet);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: bold;
+}
+
+.hljs-addition {
+  background: var(--hl-add-bg);
+  color: var(--hl-add-fg);
+}
+
+.hljs-deletion {
+  background: var(--hl-del-bg);
+  color: var(--hl-del-fg);
+}
+
+/* Markdown */
+
+.markdown {
+  max-width: 52rem;
+  padding: 1rem 2rem 3rem;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.markdown h1,
+.markdown h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--code-bg);
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+.markdown pre {
+  padding: 0.8rem 1rem;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--code-bg);
+  line-height: 1.45;
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown blockquote {
+  margin-left: 0;
+  padding-left: 1rem;
+  border-left: 0.25rem solid var(--border);
+  color: var(--muted);
+}
+
+.markdown table {
+  border-collapse: collapse;
+}
+
+.markdown th,
+.markdown td {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border);
+}
+
+.markdown img {
+  max-width: 100%;
+}
+
+.markdown li.task {
+  list-style: none;
+}
+
+.markdown li.task input {
+  margin: 0 0.3em 0 -1.4em;
+}
+
+.markdown hr {
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+/* Images and metadata */
+
+.image-view {
+  display: block;
+  max-width: calc(100% - 2rem);
+  margin: 1rem;
+  background: repeating-conic-gradient(var(--border) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1.5rem;
+  margin: 1rem;
+}
+
+.meta dt {
+  color: var(--muted);
+}
+
+.meta dd {
+  margin: 0;
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.markdown .front-matter {
+  margin-bottom: 1rem;
+}
+
+.markdown .front-matter summary {
+  color: var(--muted);
+  font-size: 0.875em;
+  cursor: pointer;
+}
+
+.markdown .front-matter pre {
+  margin-top: 0.4rem;
 }

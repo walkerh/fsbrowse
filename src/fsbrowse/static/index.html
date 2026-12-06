@@ -1,15 +1,103 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>fsb</title>
   <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/prefs.js"></script>
 </head>
 <body>
-  <h1 id="path"></h1>
-  <p class="note">Placeholder listing; the real app arrives in milestone 2.</p>
-  <ul id="entries"></ul>
+  <header>
+    <nav id="crumbs" aria-label="Path"></nav>
+    <button type="button" id="copy-path" title="Copy the selection's absolute path (c)">Copy path</button>
+    <div class="controls">
+      <input type="search" id="filter" placeholder="Filter (/)" aria-label="Filter by name" autocomplete="off" spellcheck="false">
+      <label title="View (1, 2, 3)">
+        View
+        <select id="view">
+          <option value="list">List</option>
+          <option value="columns">Columns</option>
+          <option value="tree">Tree</option>
+        </select>
+      </label>
+      <label title="Show hidden entries (.)">
+        <input type="checkbox" id="show-hidden"> Hidden
+      </label>
+      <label>
+        Theme
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <button type="button" id="help-button" title="Keys (?)" aria-label="Keys">?</button>
+    </div>
+  </header>
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">Keys</h2>
+    <table>
+      <tbody id="help-keys"></tbody>
+    </table>
+    <p class="help-note">Letter keys for movement are positions on the keyboard, labelled here as on your layout. Keys do nothing while a text box has focus.</p>
+    <p class="help-close-row">
+      <button type="button" id="help-close">Close</button>
+      <span class="help-note">Esc or Q</span>
+    </p>
+  </dialog>
+  <main id="main">
+    <section id="list-view">
+      <table id="listing">
+        <thead>
+          <tr>
+            <th data-key="name" class="name">Name</th>
+            <th data-key="kind" class="kind">Type</th>
+            <th data-key="size" class="size">Size</th>
+            <th data-key="mtime" class="mtime">Modified</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p id="status" role="status"></p>
+    </section>
+    <section id="split-view" hidden>
+      <div id="columns" hidden></div>
+      <ul id="tree" role="tree" aria-label="Files" hidden></ul>
+      <div id="preview" hidden>
+        <p id="preview-status" role="status" hidden></p>
+      </div>
+    </section>
+    <section id="viewer" hidden>
+      <div class="viewer-bar">
+        <span id="viewer-info"></span>
+        <span class="spacer"></span>
+        <input type="search" id="table-filter" placeholder="Filter rows" aria-label="Filter rows" hidden>
+        <button type="button" id="toggle-header" aria-pressed="false" hidden>Header</button>
+        <button type="button" id="toggle-max" aria-pressed="false" title="Fill the view while the preview has the keys (f)">Full</button>
+        <button type="button" id="toggle-wrap" aria-pressed="false">Wrap</button>
+        <button type="button" id="toggle-source" aria-pressed="false">Source</button>
+        <a id="open-page" target="_blank" rel="noopener noreferrer">Page</a>
+        <a id="open-raw" target="_blank" rel="noopener noreferrer">Raw</a>
+        <a id="download">Download</a>
+      </div>
+      <p id="notice" hidden>
+        <span id="notice-text"></span>
+        <button type="button" id="load-all">Load all</button>
+      </p>
+      <div id="viewer-body"></div>
+    </section>
+  </main>
+  <p id="toast" role="status" hidden></p>
+  <script src="/static/vendor/highlight.js/highlight.min.js"></script>
+  <script src="/static/vendor/highlight.js/languages/awk.min.js"></script>
+  <script src="/static/vendor/highlight.js/languages/dockerfile.min.js"></script>
+  <script src="/static/vendor/markdown-it/markdown-it.min.js"></script>
+  <script src="/static/viewer.js"></script>
+  <script src="/static/preview.js"></script>
+  <script src="/static/columns.js"></script>
+  <script src="/static/tree.js"></script>
+  <script src="/static/help.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

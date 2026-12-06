@@ -4,6 +4,7 @@ removed (see CLAUDE.md)."""
 import http.client
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -13,6 +14,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from fsbrowse import server as fsb
+from fsbrowse.keymap import config_text, default_keymap
 
 SECRET = "TOP-SECRET-OUTSIDE-ROOT\n"
 
@@ -111,6 +113,8 @@ def test_any_invalid_token_among_several_is_forbidden(srv):
         "/api/raw?path=data.tsv",
         "/static/app.js",
         "/api/stat?path=data.tsv",
+        "/api/page?path=page.html",
+        "/api/config",
     ],
 )
 def test_no_credentials_is_forbidden(srv, path):
@@ -498,9 +502,23 @@ def test_images_keep_their_type(srv):
     assert headers["Content-Type"] == "image/png"
 
 
-def test_unknown_type_is_octet_stream(srv):
+def test_unknown_binary_is_octet_stream(srv):
     _, headers, _ = request(srv, "/api/raw?path=blob.bin")
     assert headers["Content-Type"] == "application/octet-stream"
+
+
+@pytest.mark.parametrize("name", ["LICENSE", "pyproject.toml", "uv.lock", "x.json"])
+def test_text_of_unknown_or_non_text_type_is_plain_text(srv, root, name):
+    """Browsers download application/octet-stream instead of showing it."""
+    (root / name).write_text("MIT License\n" + "<script>alert(1)</script>\n")
+    _, headers, _ = request(srv, f"/api/raw?path={name}")
+    assert headers["Content-Type"] == "text/plain; charset=utf-8"
+
+
+def test_raw_body_is_whole_after_sniffing(srv, root):
+    data = "x" * 10000 + "\n"
+    (root / "NOTES").write_text(data)
+    assert request(srv, "/api/raw?path=NOTES")[2] == data.encode()
 
 
 def test_download_is_attachment_and_uncapped(srv):
@@ -546,6 +564,123 @@ def test_raw_of_directory_is_400(srv):
     assert request(srv, "/api/raw?path=docs")[0] == 400
 
 
+# /site/: pages opened in their own tab
+
+
+def test_page_redirects_to_site_url(srv):
+    status, headers, _ = request(srv, "/api/page?path=docs/a%20b.html")
+    assert status == 404  # missing file: nothing to open
+    status, headers, _ = request(srv, "/api/page?path=page.html")
+    assert status == 302
+    assert headers["Location"] == f"/site/{srv.site_cap}/page.html"
+
+
+def test_page_of_directory_is_400(srv):
+    assert request(srv, "/api/page?path=docs")[0] == 400
+
+
+def test_site_cap_is_its_own_secret(srv):
+    assert srv.site_cap not in (srv.token, srv.session)
+
+
+@pytest.mark.parametrize("cap", ["", "wrong", "TOKEN", "SESSION"])
+def test_site_needs_the_cap(srv, cap):
+    cap = {"TOKEN": srv.token, "SESSION": srv.session}.get(cap, cap)
+    status, _, body = request(srv, f"/site/{cap}/data.tsv")
+    assert status == 403
+    assert b"a\tb" not in body
+
+
+def test_site_needs_no_cookie(srv):
+    """A sandboxed page's requests come without the SameSite cookie."""
+    status, _, body = request(srv, site(srv, "data.tsv"), cookie=False)
+    assert status == 200
+    assert body == b"a\tb\n1\t2\n"
+
+
+def test_site_checks_host(srv):
+    url = site(srv, "data.tsv")
+    assert request(srv, url, cookie=False, host="evil.example")[0] == 403
+
+
+def test_site_is_sandboxed_and_loads_only_from_this_server(srv):
+    _, headers, _ = request(srv, site(srv, "page.html"))
+    origin = f"http://127.0.0.1:{srv.port}"
+    directives = csp_directives(headers["Content-Security-Policy"])
+    assert directives.pop("sandbox") == []
+    assert directives.pop("default-src") == ["'none'"]
+    assert "script-src" not in directives
+    for name, sources in directives.items():
+        assert set(sources) <= {origin, "'none'", "'unsafe-inline'", "data:"}, name
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["X-Frame-Options"] == "DENY"
+    assert headers["Referrer-Policy"] == "no-referrer"
+
+
+def test_site_csp_origin_follows_host_port(srv):
+    """Through an SSH tunnel the browser names the forwarded port."""
+    _, headers, _ = request(srv, site(srv, "page.html"), host="localhost:9999")
+    assert "img-src http://localhost:9999 " in headers["Content-Security-Policy"]
+
+
+def test_site_csp_origin_ignores_junk_port(srv):
+    host = "127.0.0.1:1; script-src *"
+    _, headers, _ = request(srv, site(srv, "page.html"), host=host)
+    csp = headers["Content-Security-Policy"]
+    assert "script-src" not in csp
+    assert f"http://127.0.0.1:{srv.port}" in csp
+
+
+def test_site_allows_cross_origin_loads(srv):
+    """The page's origin is opaque, so same-origin CORP would block its CSS."""
+    _, headers, _ = request(srv, site(srv, "page.html"))
+    assert headers["Cross-Origin-Resource-Policy"] == "cross-origin"
+
+
+@pytest.mark.parametrize(
+    "name, ctype",
+    [
+        ("page.html", "text/html"),
+        ("style.css", "text/css"),
+        ("pic.svg", "image/svg+xml"),
+        ("pic.png", "image/png"),
+        ("app.js", "text/plain; charset=utf-8"),
+        ("data.tsv", "text/plain; charset=utf-8"),
+    ],
+)
+def test_site_content_types(srv, root, name, ctype):
+    (root / "style.css").write_text("body { color: red }\n")
+    _, headers, _ = request(srv, site(srv, name))
+    assert headers["Content-Type"] == ctype
+
+
+def test_site_directory_serves_index(srv, root):
+    (root / "docs" / "index.html").write_text("<p>index</p>\n")
+    status, headers, _ = request(srv, site(srv, "docs"))
+    assert status == 302
+    assert headers["Location"] == site(srv, "docs/")
+    status, _, body = request(srv, site(srv, "docs/"))
+    assert status == 200
+    assert body == b"<p>index</p>\n"
+
+
+def test_site_decodes_path(srv, root):
+    (root / "a b.html").write_text("<p>x</p>\n")
+    assert request(srv, site(srv, "a%20b.html"))[0] == 200
+
+
+@pytest.mark.parametrize("rel", ["escape", "escape_dir/secret.txt", "../secret.txt"])
+def test_site_is_confined(srv, rel):
+    lines = [f"GET {site(srv, rel)} HTTP/1.1", f"Host: 127.0.0.1:{srv.port}"]
+    status, _, body = raw_request(srv, lines)
+    assert status == 403
+    assert SECRET.encode() not in body
+
+
+def test_site_pseudo_filesystem_is_forbidden(srv, fake_proc):
+    assert request(srv, site(srv, "env_link"))[0] == 403
+
+
 # Static and routing
 
 
@@ -558,8 +693,43 @@ def test_index_and_static_assets(srv):
     assert headers["Content-Type"] == "text/javascript; charset=utf-8"
 
 
+def test_index_assets_exist_and_are_csp_clean(srv):
+    """Every asset index.html names is served, and nothing is inline (the
+    app CSP has no 'unsafe-inline', so inline code would silently not run)."""
+    _, _, body = request(srv, "/")
+    html = body.decode()
+    refs = re.findall(r'(?:src|href)="(/static/[^"]+)"', html)
+    assert "/static/app.js" in refs
+    for ref in refs:
+        assert request(srv, ref)[0] == 200, ref
+    assert not re.search(r"<script(?![^>]*\ssrc=)[^>]*>", html)
+    assert "<style" not in html
+    assert not re.search(r"\s(style|on\w+)=", html)
+
+
 def test_unknown_route_is_404(srv):
     assert request(srv, "/nope")[0] == 404
+
+
+def test_config_keys_default_to_built_in_keymap(srv):
+    assert json_get(srv, "/api/config")["keys"] == default_keymap()
+
+
+def test_config_root_is_absolute_root(srv, root):
+    assert json_get(srv, "/api/config")["root"] == str(root)
+
+
+def test_config_root_keeps_symlinks_and_normalizes(tmp_path, monkeypatch):
+    real = tmp_path / "real"
+    (real / "sub").mkdir(parents=True)
+    (tmp_path / "link").symlink_to(real)
+    monkeypatch.chdir(tmp_path)
+    httpd = fsb.make_server(Path("link/sub/.."), 0)
+    try:
+        assert httpd.launch_root == tmp_path / "link"
+        assert httpd.root == real.resolve()
+    finally:
+        httpd.server_close()
 
 
 # CLI
@@ -576,6 +746,44 @@ def test_main_rejects_non_directory(tmp_path, capsys):
         fsb.main([str(tmp_path / "nope"), "--no-browser"])
     assert exc.value.code == 2
     assert "not a directory" in capsys.readouterr().err
+
+
+def test_main_rejects_bad_keymap(tmp_path, config_home, capsys):
+    path = config_home / "fsb" / "keys.toml"
+    path.parent.mkdir()
+    path.write_text('nope = ["x"]\n')
+    with pytest.raises(SystemExit) as exc:
+        fsb.main([str(tmp_path), "--no-browser"])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "bad keymap" in err
+    assert "nope" in err
+
+
+def test_write_keys_creates_config(config_home, capsys):
+    fsb.main(["--write-keys"])
+    path = config_home / "fsb" / "keys.toml"
+    assert path.read_text() == config_text()
+    assert str(path) in capsys.readouterr().out
+
+
+def test_write_keys_refuses_to_overwrite(config_home, capsys):
+    path = config_home / "fsb" / "keys.toml"
+    path.parent.mkdir()
+    path.write_text("mine\n")
+    with pytest.raises(SystemExit) as exc:
+        fsb.main(["--write-keys"])
+    assert exc.value.code == 1
+    assert "--force" in capsys.readouterr().err
+    assert path.read_text() == "mine\n"
+
+
+def test_write_keys_force_overwrites(config_home):
+    path = config_home / "fsb" / "keys.toml"
+    path.parent.mkdir()
+    path.write_text("mine\n")
+    fsb.main(["--write-keys", "--force"])
+    assert path.read_text() == config_text()
 
 
 def test_tunnel_hint_names_port_and_token(srv, capsys):
@@ -603,6 +811,18 @@ def assert_security_headers(headers):
     assert headers["Referrer-Policy"] == "no-referrer"
     assert headers["X-Frame-Options"] == "DENY"
     assert headers["Cross-Origin-Resource-Policy"] == "same-origin"
+
+
+def site(srv, rel):
+    return f"/site/{srv.site_cap}/{rel}"
+
+
+def csp_directives(csp):
+    directives = {}
+    for part in csp.split(";"):
+        name, *sources = part.split()
+        directives[name] = sources
+    return directives
 
 
 def request(srv, path, method="GET", cookie=True, host=None, headers=None):

@@ -30,6 +30,7 @@ Commands: `fsb` (web browser) and `ftree` (terminal tree, migrated from
 
 ```
 fsb [PATH] [--port N] [--no-browser] [--help]
+fsb --write-keys [--force]
 ```
 
 - `PATH` defaults to the current directory. It becomes the **root**; nothing
@@ -41,6 +42,12 @@ fsb [PATH] [--port N] [--no-browser] [--help]
   `ssh -L PORT:localhost:PORT HOST`. On Linux with no `DISPLAY` or
   `WAYLAND_DISPLAY`, behave as `--no-browser` (a text browser would take over
   the terminal).
+- `--write-keys` writes the keymap file (see "Keyboard") with every
+  action's defaults commented out, and exits. It fails if the file exists,
+  unless `--force`.
+- A keymap file that cannot be used (bad TOML, unknown action or key, a
+  key bound twice) stops `fsb` at startup with a message naming the
+  problem, rather than silently falling back.
 - Stdout is line-buffered so the URL appears at once when piped or logged.
 - Ctrl-C shuts down cleanly.
 - Python, packaged with `uv`, runnable as `uv tool install fsbrowse` /
@@ -57,8 +64,9 @@ fsb [PATH] [--port N] [--no-browser] [--help]
   are not port-scoped, so the port in the name keeps concurrent instances
   from overwriting each other. Then redirect to the same URL with
   the token stripped, so it drops out of the address bar and history.
-- Every request (pages, API, raw files) requires the cookie or the token.
-  Otherwise 403. Compare with `secrets.compare_digest`.
+- Every request (pages, API, raw files) requires the cookie or the token,
+  except `/site/` URLs, which carry their own capability (see "Pages in
+  their own tab"). Otherwise 403. Compare with `secrets.compare_digest`.
 - Check that the `Host` header's hostname is `localhost`, `127.0.0.1`, or
   `[::1]` (defends against DNS rebinding). Ignore the port: through an SSH
   tunnel the browser sends the local forwarded port, not the server's.
@@ -92,6 +100,9 @@ never be executed as part of the app.
   So is every other `text/*` type.
 - SVG is not displayed as an image. Show it as source. Revisit only if there
   is a safe way to render it.
+- HTML files (`.html`, `.htm`, `.xhtml`) show as source, with a "Page" link
+  that opens them rendered in their own tab (e.g. a Sphinx docs tree). See
+  "Pages in their own tab" below.
 - Downloads use `Content-Disposition: attachment`.
 - Markdown is rendered with markdown-it `html: false`, so raw HTML in a
   Markdown file shows as text. Link URLs are limited to relative paths,
@@ -115,6 +126,37 @@ never be executed as part of the app.
   except for output from markdown-it and the highlighter, which escape
   their input.
 
+### Pages in their own tab
+
+An HTML page needs path-style URLs so its relative links, stylesheets, and
+images resolve, and it must stay out of the app's origin. `/api/page?path=REL`
+(session required) redirects to `/site/CAP/REL`, which serves the tree
+under these rules:
+
+- `CAP` is a third per-launch secret (`secrets.token_urlsafe(32)`, distinct
+  from the token and session), compared with `secrets.compare_digest`. It
+  grants read access to the whole root, in place of the cookie: the sandbox
+  gives the page an opaque origin, so the browser sends its subresource
+  requests and link clicks without the `SameSite=Strict` cookie. It lives in
+  memory only, so URLs left in history die with the server.
+- Host check, path confinement, the pseudo-filesystem refusal, and regular
+  files only apply as everywhere else. A directory redirects to a trailing
+  slash and serves its `index.html`.
+- CSP: `sandbox` (no `allow-scripts`, so nothing runs, and no form submits),
+  `default-src 'none'`, and styles (inline allowed), images (`data:`
+  allowed), fonts, and media only from this server, named as
+  `http://HOSTNAME:PORT` from the validated Host header (a non-numeric port
+  is replaced by the server's). No remote loads, so no tracking pixels.
+  `base-uri 'none'`, `form-action 'none'`, `frame-ancestors 'none'`.
+- `text/html`, `application/xhtml+xml`, `text/css`, and `image/svg+xml` are
+  served as themselves; everything else, scripts included, as `/api/raw`
+  would serve it.
+- `Cross-Origin-Resource-Policy: cross-origin` on `/site/` responses only
+  (the page's opaque origin is cross-origin to everything); other headers as
+  for every response.
+- Pages that need JavaScript (search boxes, widgets) do not work. That is
+  the price of never running file content.
+
 ## Server API
 
 Keep the server thin. It lists and serves; all rendering happens in the browser.
@@ -125,6 +167,9 @@ Keep the server thin. It lists and serves; all rendering happens in the browser.
 | `GET /api/list?path=REL` | JSON: `{"path": REL, "entries": [ENTRY, ...]}` |
 | `GET /api/stat?path=REL` | JSON: one ENTRY plus `binary` |
 | `GET /api/raw?path=REL[&max_bytes=N][&download=1]` | File bytes |
+| `GET /api/page?path=REL` | 302 to the file's `/site/` URL |
+| `GET /api/config` | JSON: `{"root": ABS, "keys": [{"key" or "code": K, "action": A}, ...]}` |
+| `GET /site/CAP/REL` | A file rendered as a page (see "Pages in their own tab") |
 | `GET /static/...` | App JS/CSS and vendored libraries |
 
 Errors are plain text: 400 (bad parameter, wrong kind of path), 403 (no
@@ -142,6 +187,12 @@ opened: outside the root or in a system pseudo-filesystem), `target`
 links, which are never inspected). For a symlink to a file, `lang` comes from
 the target.
 
+`/api/config` is fetched once at startup. `root` is the root's absolute
+path as launched (made absolute and normalized lexically, symlinks not
+resolved), so a copied path reads as browsed; it is the only absolute path
+the API exposes, and every other path stays root-relative. `keys` is the
+keymap (see "Keyboard").
+
 `/api/stat` returns the same ENTRY `/api/list` would, including the
 gitignore reason. Paths are normalized lexically (`docs/..` is the root)
 before confinement.
@@ -158,20 +209,53 @@ nothing visible; the view says how many entries are hidden.
 - Binary detection (`/api/stat`): a NUL byte, or over 30% control bytes, in
   the first 8 KiB; binaries get a metadata panel instead of a viewer.
 - `/api/raw` serves images with their own type (shown via `<img>`), every
-  `text/*` and active type as `text/plain; charset=utf-8`, and anything
-  unknown as `application/octet-stream`.
+  `text/*` and active type as `text/plain; charset=utf-8`, and any other
+  file that does not sniff as binary (`LICENSE`, `.toml`, `.lock`, `.json`)
+  as plain text too, since browsers download rather than show
+  `application/octet-stream`. Remaining binaries keep their guessed type,
+  or `application/octet-stream` if unknown.
 - Vendor all front-end libraries locally so it works offline and the CSP can
   stay strict (no CDNs).
 
 ## Directory views
 
 All three use the same `/api/list` data; switching is purely front-end.
+The view is a preference (`fsb_pref_view` cookie), not part of the URL, so
+a link opens in the reader's own view.
 
-1. **List view**: one directory, rows with name, size, modified date; sortable
-   columns.
-2. **Column view** (Miller columns, like Finder): parent directories left,
-   current selection right; selecting a file shows a preview in the last pane.
-3. **Tree view**: expandable outline from the root, folders load lazily.
+1. **List view**: one directory, rows with name, type, size, modified date;
+   sortable columns. Type is a short kind ("Folder", "Python", "Markdown",
+   "PDF", "File"): from `lang`, else the extension; a symlink shows its
+   target's kind. `#/dir` lists the directory; `#/dir/file` opens the
+   file's viewer full-page.
+2. **Column view** (Miller columns, like Finder): one column per directory
+   from the root down to the selection, then the selected folder's
+   contents or, for a file, a preview pane holding the file viewer. The
+   hash names the selected entry. Moving up and down replaces the history
+   entry; moving between columns adds one, so back and forward step
+   through folders rather than every row passed. Columns show names only,
+   folders first, then by name; the selected entry stays shown even when
+   hidden. Enter, D, or → on a file moves the keys into the preview, where
+   they scroll as in the viewer; A, ←, Backspace, or Esc return to the
+   columns. Only the deepest columns that fit are shown (the selection's,
+   and a selected folder's own, always), leaving the preview 60% of the
+   width; the breadcrumbs show the whole path. `f` (or the preview's Full
+   button) toggles maximize: while the preview has the keys it fills the
+   view, and the setting stays on (an `fsb_pref_maximize` cookie) as you
+   move between files. The preview loads a moment after the selection settles, so
+   holding a key down does not fetch every file passed. Listings are
+   reused while the selection moves up and down; any other navigation, or
+   `r`, fetches them again.
+3. **Tree view**: expandable outline from the root, folders load lazily,
+   beside the same preview pane as the column view (same keys into and
+   out of it, same `f`). The hash names the selected entry, and the
+   folders holding it open on load; nothing else opens by itself, so a
+   stub opens only when asked. W/S move by rows and replace the history
+   entry; D on a closed folder opens it, on an open one steps to its first
+   entry; A on an open folder closes it, otherwise selects the folder
+   holding the selection. Stepping between levels adds a history entry;
+   opening and closing folders does not. Closing a folder keeps its open
+   subfolders for when it reopens. The tree keeps 40% of the width.
 
 Common to all:
 
@@ -196,6 +280,16 @@ Common to all:
 - The current path is reflected in the URL (`#/path/to/dir`) so back/forward
   and bookmarks work.
 - Breadcrumb bar at the top.
+- **Copy path** (`c`, or the Copy button by the breadcrumbs) puts an
+  absolute path on the clipboard with `navigator.clipboard` (loopback,
+  even through an SSH tunnel, is a secure context). It copies what is
+  selected: in the list view the selected entry, or the directory itself
+  when empty; in the viewer, column, and tree views, the entry the hash
+  names. The path is `root` from `/api/config` joined with the browsed
+  segments, as typed rather than resolved, with no trailing slash and no
+  shell quoting, so it pastes into Chrome's address bar (opening a local
+  file with the browser's own handling, scripts included) or into an SSH
+  session. A brief status line shows what was copied.
 
 ## File viewers
 
@@ -224,9 +318,18 @@ starts with `#!`, detect the language from the interpreter:
 - **Markdown**: rendered with markdown-it, GitHub-flavored (tables, task lists,
   fenced code with highlighting). Toggle between rendered and source.
   Relative links and images resolve within the root; links to other files open
-  in the browser's viewer.
+  in the browser's viewer. Remote images are not loaded (the app CSP allows
+  only `'self'`, so no tracking pixels); they become links instead.
 - **TSV (and CSV)**: interactive table built on Tabulator, with column sort
-  and per-column filter plus a global filter. Header row detected.
+  (numbers numerically, else natural order) and per-column filter plus a
+  global filter. `.tsv` and `.tab` split on tabs with no quoting; `.csv`
+  follows RFC 4180. The first row is taken as a header if its values are
+  non-empty, non-numeric, and distinct, and none recurs below in its own
+  column; a Header button overrides that, and Source shows the text.
+  Tabulator inserts cell values and column titles as HTML by default, so
+  every column has formatters that return text nodes, and features that
+  render HTML (tooltips, header menus) stay off. Its script loads on first
+  use.
 - **Images**: displayed inline.
 - **Everything else**: metadata panel (size, mtime, type) and a raw download
   link.
@@ -255,17 +358,43 @@ records which:
 | Enter | | Open selection |
 | Backspace | | Go to parent |
 | Esc | | Close viewer, clear filter |
-| Ctrl+1 / Ctrl+2 / Ctrl+3 (and plain 1/2/3) | | List / column / tree view |
-| `/` | | Filter current listing (type-to-filter) |
+| 1 / 2 / 3 | | List / column / tree view |
+| `/` | | Filter by name (the header's filter box) |
 | `.` | | Toggle show-hidden (dot, rule-hidden, gitignored) |
 | `r` | | Reload the current view from disk |
-| `?` | | Show key help overlay |
+| `f` | | Maximize the column view's preview (toggle) |
+| `c` | | Copy the selection's absolute path |
+| `?` | | Show key help overlay (also a `?` button); Esc, Q, or a help key closes it |
 
 - Plain number and letter keys are ignored while a text input (the filter
-  box, the TSV filters) has focus.
-- Inside a viewer, W/S and arrows scroll; A or Esc returns to the listing.
-- The keymap lives in one config object (and optionally a user file such as
-  `~/.config/fsb/keys.toml`) so bindings can be changed without editing code.
+  box, the TSV filters) has focus; Esc leaves the input first. The view
+  keys take no modifier: Ctrl, Cmd, and Alt plus a digit already switch
+  desktops (a common macOS setting for Ctrl) or browser tabs (Cmd on macOS,
+  Ctrl and Alt on Linux).
+- The filter box matches a case-insensitive substring of the name, live,
+  after the show-hidden toggle. Its scope is the listed folder (list
+  view), the selection's column (column view), or every open folder (tree
+  view, where a folder stays while a row inside it shows). It clears
+  itself when its scope changes (opening another folder, moving to another
+  column), but not on opening a file and coming back. If the selection
+  stops matching, the first match is selected; with no match, the
+  selection stays shown, as a hidden selection does. In the box, ↑/↓ move
+  the selection, Enter returns the keys to the listing with the filter
+  kept, Esc clears it and returns them, and `/` selects the text (no name
+  holds a `/`). In a listing, Esc clears an active filter. Hidden while a
+  file is shown full-page.
+- Inside a viewer (or the column view's focused preview), W/S and arrows
+  scroll; A or Esc returns to the listing (or the columns).
+- Sane defaults: the keymap above lives in one config object
+  (`keymap.py`), and a missing user file means exactly those bindings. The
+  optional `$XDG_CONFIG_HOME/fsb/keys.toml` (default
+  `~/.config/fsb/keys.toml`) maps action names to a key or a list of keys;
+  each action it names replaces that action's defaults, every other action
+  keeps them, and `[]` unbinds. One character is a mnemonic key
+  (`KeyboardEvent.key`); a longer name is positional (`KeyboardEvent.code`).
+  Esc stays bound to close and cannot be bound elsewhere. The server merges
+  and checks the file at startup and serves the result in `/api/config`;
+  the front end has no keymap of its own.
 
 ## Suggested stack
 
@@ -273,10 +402,15 @@ records which:
   is enough; a small framework like Starlette is fine if preferred.
 - Front end: plain JS and CSS, no build step. Vendored highlight.js,
   markdown-it, Tabulator: pinned release files committed under `static/vendor/`
-  with their licenses, fetched by a small update script that checks
-  checksums. Nothing is downloaded at install or run time.
+  with their licenses, fetched by `scripts/vendor.py`, which pins each npm
+  tarball by its registry integrity hash and records `SHA256SUMS` that the
+  tests check. Nothing is downloaded at install or run time.
 - Theme: light, dark, or system (default), chosen in the UI and remembered in
-  `localStorage`. CSS custom properties, with matching highlight.js themes.
+  an `fsb_pref_theme` cookie (other preferences use the same prefix). Not
+  `localStorage`: that is per origin, and each launch's new port is a new
+  origin, while cookies ignore the port. CSS custom properties with
+  `light-dark()`; the highlight.js token colours are defined the same way in
+  `app.css` rather than as separate vendored theme files.
 - Tests: pytest for the server (token flow, cookie swap, Host check, path
   escape attempts, 405s). Front-end tests (Playwright smoke tests) are
   deferred; add them once the views stabilize.
@@ -291,6 +425,7 @@ src/fsbrowse/
   scan.py       # directory listing: stat, hidden, collapsed, symlinks, exec
   lang.py       # shebang/extension detection, binary sniffing
   gitignore.py  # `git check-ignore` per directory
+  keymap.py     # default keys, merged with the user's keys.toml
   tree_cli.py   # `ftree` entry point (rich)
   server.py     # `fsb` entry point (web)
   static/       # SPA + vendored JS
@@ -312,7 +447,10 @@ a README pointing here.
 4. TSV table viewer.
 5. Column view, then tree view, and view switching.
 6. Configurable keymap and the `?` help overlay.
-7. Later: interactive Textual TUI sharing `scan.py`, `rules.py`, and
+7. More viewers: SVG (image and source), PDF, and Mermaid diagrams, once
+   each has a design that keeps file content from running on the app's
+   origin.
+8. Later: interactive Textual TUI sharing `scan.py`, `rules.py`, and
    `lang.py`, with the same keymap.
 
 ## Open questions
