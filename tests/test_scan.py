@@ -50,6 +50,13 @@ def test_entry_types_and_fields(root):
     assert by_name["inside"].symlink_target == "a_dir"
 
 
+def test_fifo_is_other(root):
+    os.mkfifo(root / "pipe")
+    entry = make_entry(root / "pipe")
+    assert entry.type == "other"
+    assert not entry.exec
+
+
 def test_exec_bit_only_for_files(root):
     by_name = {e.name: e for e in list_dir(root)}
     assert by_name["run"].exec
