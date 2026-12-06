@@ -76,7 +76,10 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
 ## 6. Keymap and help
 
-- [ ] Keymap config object; optional `~/.config/fsb/keys.toml`
+- [x] Keymap config object (`keymap.py`, served as `/api/keys`); optional
+      `~/.config/fsb/keys.toml` overriding it per action, and
+      `fsb --write-keys [--force]` to write one with the defaults
+      commented out
 - [x] `?` overlay showing keys as labelled on the user's layout (also a
       header button; Esc, Q, or `?` closes it)
 

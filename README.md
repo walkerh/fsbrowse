@@ -57,7 +57,26 @@ are the characters typed.
 | `r` | Reload the listing from disk |
 | `f` | Maximize the column or tree view's preview (toggle) |
 | `1` / `2` / `3` | List / column / tree view |
-| `?` | Show the keys (also the `?` button); Esc or Q closes |
+| `?` | Show the keys (also the `?` button); Esc, Q, or `?` closes |
+
+To change them, run `fsb --write-keys`. It writes
+`~/.config/fsb/keys.toml` (under `$XDG_CONFIG_HOME` if set) listing every
+action with its default keys, commented out; it will not overwrite an
+existing file unless you add `--force`. Uncomment and edit the actions you
+want to change; the rest keep their defaults, and with no file at all you
+get the defaults above. For example:
+
+```toml
+up = ["KeyK", "ArrowUp"]     # positional: the K key's place
+down = ["KeyJ", "ArrowDown"]
+help = "h"                   # one character: the character typed
+```
+
+A one-character key is the character typed; a longer name is a
+[`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/UI_Events/Keyboard_event_code_values)
+(a key's place on the keyboard). `[]` unbinds an action. Esc always
+closes. `fsb` refuses to start if the file names an unknown action or key,
+or binds one key to two actions.
 
 Click a column heading to sort by it; folders always come first.
 

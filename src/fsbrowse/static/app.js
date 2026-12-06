@@ -8,34 +8,17 @@
 
 // Bindings match KeyboardEvent.code (positional: the key's place on the
 // keyboard, whatever the layout) or KeyboardEvent.key (mnemonic: the
-// character typed). Milestone 6 moves this into a user-configurable keymap.
-const KEYMAP = [
-  { code: "KeyW", action: "up" },
-  { code: "ArrowUp", action: "up" },
-  { code: "KeyS", action: "down" },
-  { code: "ArrowDown", action: "down" },
-  { code: "KeyA", action: "parent" },
-  { code: "ArrowLeft", action: "parent" },
-  { code: "Backspace", action: "parent" },
-  { code: "KeyD", action: "open" },
-  { code: "ArrowRight", action: "open" },
-  { code: "Enter", action: "open" },
-  { code: "NumpadEnter", action: "open" },
-  { code: "Home", action: "first" },
-  { code: "End", action: "last" },
-  { code: "PageUp", action: "pageUp" },
-  { code: "PageDown", action: "pageDown" },
-  { code: "Escape", action: "close" },
-  { key: ".", action: "toggleHidden" },
-  { key: "r", action: "reload" },
-  { key: "f", action: "maximize" },
-  // The same in every view. No modifier: Ctrl, Cmd, and Alt plus a digit
-  // already switch desktops or tabs.
-  { key: "1", action: "view", view: "list" },
-  { key: "2", action: "view", view: "columns" },
-  { key: "3", action: "view", view: "tree" },
-  { key: "?", action: "help" }, // help.js
-];
+// character typed). From /api/keys: the defaults in keymap.py, merged
+// with the user's keys.toml.
+let KEYMAP = [];
+
+// Actions that do the same in every view.
+const GLOBAL_ACTIONS = {
+  viewList: () => setView("list"),
+  viewColumns: () => setView("columns"),
+  viewTree: () => setView("tree"),
+  help: () => openHelp(), // help.js
+};
 
 const LIST_ACTIONS = {
   up: () => moveSelection(-1),
@@ -194,7 +177,16 @@ function main() {
   el.tbody.addEventListener("dblclick", onRowDoubleClick);
   document.addEventListener("keydown", onKeyDown);
   window.addEventListener("hashchange", () => route());
+  loadKeymap();
   route();
+}
+
+async function loadKeymap() {
+  try {
+    KEYMAP = await getJson("/api/keys");
+  } catch (err) {
+    console.error("Cannot load the keymap:", err); // the mouse still works
+  }
 }
 
 // Routing
@@ -465,13 +457,7 @@ function onKeyDown(event) {
   );
   if (!binding) return;
   event.preventDefault();
-  if (binding.action === "help") {
-    openHelp();
-  } else if (binding.action === "view") {
-    setView(binding.view);
-  } else {
-    currentActions()[binding.action]();
-  }
+  (GLOBAL_ACTIONS[binding.action] ?? currentActions()[binding.action])();
 }
 
 function currentActions() {

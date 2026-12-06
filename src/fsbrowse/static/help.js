@@ -1,6 +1,7 @@
-// Key help: a dialog listing the keymap (KEYMAP in app.js), each key shown
-// as labelled on the user's own layout where the browser can tell
-// (navigator.keyboard.getLayoutMap, Chromium only). Esc, Q, or ? closes it.
+// Key help: a dialog listing the keymap (KEYMAP in app.js, from keymap.py
+// and the user's keys.toml), each key shown as labelled on the user's own
+// layout where the browser can tell (navigator.keyboard.getLayoutMap,
+// Chromium only). Esc, Q, or a help key (?) closes it.
 
 "use strict";
 
@@ -18,7 +19,9 @@ const ACTION_HELP = [
   ["toggleHidden", "Show or hide hidden entries (dot, rule, gitignored)"],
   ["reload", "Reload from disk"],
   ["maximize", "Maximize the column or tree view's preview (toggle)"],
-  ["view", "List, column, or tree view"],
+  ["viewList", "List view"],
+  ["viewColumns", "Column view"],
+  ["viewTree", "Tree view"],
   ["help", "Show this help"],
 ];
 
@@ -82,12 +85,15 @@ function makeHelpRow([action, text]) {
 
 // Event handlers
 
-// Esc closes a modal dialog by itself; Q and ? close this one too.
+// Esc closes a modal dialog by itself; Q and the help keys close this one too.
 function onHelpKey(event) {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.key === "q" || event.key === "Q" || event.key === "?") {
+  const isHelpKey = KEYMAP.some(
+    (b) => b.action === "help" && (b.code === event.code || b.key === event.key),
+  );
+  if (event.key === "q" || event.key === "Q" || isHelpKey) {
     event.preventDefault();
-    event.stopPropagation(); // else app.js sees ? and reopens it
+    event.stopPropagation(); // else app.js sees the help key and reopens it
     el.help.close();
   }
 }

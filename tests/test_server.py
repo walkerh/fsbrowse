@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from fsbrowse import server as fsb
+from fsbrowse.keymap import config_text, default_keymap
 
 SECRET = "TOP-SECRET-OUTSIDE-ROOT\n"
 
@@ -113,6 +114,7 @@ def test_any_invalid_token_among_several_is_forbidden(srv):
         "/static/app.js",
         "/api/stat?path=data.tsv",
         "/api/page?path=page.html",
+        "/api/keys",
     ],
 )
 def test_no_credentials_is_forbidden(srv, path):
@@ -709,6 +711,10 @@ def test_unknown_route_is_404(srv):
     assert request(srv, "/nope")[0] == 404
 
 
+def test_keys_default_to_built_in_keymap(srv):
+    assert json_get(srv, "/api/keys") == default_keymap()
+
+
 # CLI
 
 
@@ -723,6 +729,44 @@ def test_main_rejects_non_directory(tmp_path, capsys):
         fsb.main([str(tmp_path / "nope"), "--no-browser"])
     assert exc.value.code == 2
     assert "not a directory" in capsys.readouterr().err
+
+
+def test_main_rejects_bad_keymap(tmp_path, config_home, capsys):
+    path = config_home / "fsb" / "keys.toml"
+    path.parent.mkdir()
+    path.write_text('nope = ["x"]\n')
+    with pytest.raises(SystemExit) as exc:
+        fsb.main([str(tmp_path), "--no-browser"])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "bad keymap" in err
+    assert "nope" in err
+
+
+def test_write_keys_creates_config(config_home, capsys):
+    fsb.main(["--write-keys"])
+    path = config_home / "fsb" / "keys.toml"
+    assert path.read_text() == config_text()
+    assert str(path) in capsys.readouterr().out
+
+
+def test_write_keys_refuses_to_overwrite(config_home, capsys):
+    path = config_home / "fsb" / "keys.toml"
+    path.parent.mkdir()
+    path.write_text("mine\n")
+    with pytest.raises(SystemExit) as exc:
+        fsb.main(["--write-keys"])
+    assert exc.value.code == 1
+    assert "--force" in capsys.readouterr().err
+    assert path.read_text() == "mine\n"
+
+
+def test_write_keys_force_overwrites(config_home):
+    path = config_home / "fsb" / "keys.toml"
+    path.parent.mkdir()
+    path.write_text("mine\n")
+    fsb.main(["--write-keys", "--force"])
+    assert path.read_text() == config_text()
 
 
 def test_tunnel_hint_names_port_and_token(srv, capsys):

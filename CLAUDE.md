@@ -9,7 +9,7 @@
   `static/` has the list view and routing (`app.js`), the column and tree
   views (`columns.js`, `tree.js`) and the preview pane they share, which
   hosts the viewer (`preview.js`), the key help
-  dialog (`help.js`, built from `KEYMAP`), the source, Markdown,
+  dialog (`help.js`, built from the keymap), the source, Markdown,
   table (TSV/CSV, Tabulator loaded on first use), image, and metadata
   viewers (`viewer.js`), a "Page" link that opens
   HTML files in their own sandboxed tab via `/site/`, and preferences in cookies
@@ -24,6 +24,11 @@ never following symlinks) with a `hidden` reason and a `collapsed` (stub)
 flag; `ftree` omits `hidden == "rule"` entries and shows dot-files.
 `lang.py` maps names, extensions, and shebangs to highlight.js ids and
 sniffs binaries; `gitignore.py` asks `git check-ignore` per directory.
+`keymap.py` holds the default keys and merges the optional
+`~/.config/fsb/keys.toml` over them; the front end gets the result from
+`/api/keys` and has no keymap of its own. A new action needs an entry in
+`DEFAULT_KEYS`, a handler in `app.js`, and a line in `help.js`'s
+`ACTION_HELP` (`tests/test_keymap.py` checks all three).
 
 When changing the rules, update the tables in `README.md` to match.
 

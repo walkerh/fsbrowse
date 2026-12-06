@@ -30,6 +30,7 @@ Commands: `fsb` (web browser) and `ftree` (terminal tree, migrated from
 
 ```
 fsb [PATH] [--port N] [--no-browser] [--help]
+fsb --write-keys [--force]
 ```
 
 - `PATH` defaults to the current directory. It becomes the **root**; nothing
@@ -41,6 +42,12 @@ fsb [PATH] [--port N] [--no-browser] [--help]
   `ssh -L PORT:localhost:PORT HOST`. On Linux with no `DISPLAY` or
   `WAYLAND_DISPLAY`, behave as `--no-browser` (a text browser would take over
   the terminal).
+- `--write-keys` writes the keymap file (see "Keyboard") with every
+  action's defaults commented out, and exits. It fails if the file exists,
+  unless `--force`.
+- A keymap file that cannot be used (bad TOML, unknown action or key, a
+  key bound twice) stops `fsb` at startup with a message naming the
+  problem, rather than silently falling back.
 - Stdout is line-buffered so the URL appears at once when piped or logged.
 - Ctrl-C shuts down cleanly.
 - Python, packaged with `uv`, runnable as `uv tool install fsbrowse` /
@@ -161,6 +168,7 @@ Keep the server thin. It lists and serves; all rendering happens in the browser.
 | `GET /api/stat?path=REL` | JSON: one ENTRY plus `binary` |
 | `GET /api/raw?path=REL[&max_bytes=N][&download=1]` | File bytes |
 | `GET /api/page?path=REL` | 302 to the file's `/site/` URL |
+| `GET /api/keys` | JSON: the keymap, `[{"key" or "code": K, "action": A}, ...]` |
 | `GET /site/CAP/REL` | A file rendered as a page (see "Pages in their own tab") |
 | `GET /static/...` | App JS/CSS and vendored libraries |
 
@@ -339,7 +347,7 @@ records which:
 | `.` | | Toggle show-hidden (dot, rule-hidden, gitignored) |
 | `r` | | Reload the current view from disk |
 | `f` | | Maximize the column view's preview (toggle) |
-| `?` | | Show key help overlay (also a `?` button); Esc, Q, or `?` closes it |
+| `?` | | Show key help overlay (also a `?` button); Esc, Q, or a help key closes it |
 
 - Plain number and letter keys are ignored while a text input (the filter
   box, the TSV filters) has focus; Esc leaves the input first. The view
@@ -348,8 +356,16 @@ records which:
   Ctrl and Alt on Linux).
 - Inside a viewer (or the column view's focused preview), W/S and arrows
   scroll; A or Esc returns to the listing (or the columns).
-- The keymap lives in one config object (and optionally a user file such as
-  `~/.config/fsb/keys.toml`) so bindings can be changed without editing code.
+- Sane defaults: the keymap above lives in one config object
+  (`keymap.py`), and a missing user file means exactly those bindings. The
+  optional `$XDG_CONFIG_HOME/fsb/keys.toml` (default
+  `~/.config/fsb/keys.toml`) maps action names to a key or a list of keys;
+  each action it names replaces that action's defaults, every other action
+  keeps them, and `[]` unbinds. One character is a mnemonic key
+  (`KeyboardEvent.key`); a longer name is positional (`KeyboardEvent.code`).
+  Esc stays bound to close and cannot be bound elsewhere. The server merges
+  and checks the file at startup and serves the result as `/api/keys`;
+  the front end has no keymap of its own.
 
 ## Suggested stack
 
@@ -380,6 +396,7 @@ src/fsbrowse/
   scan.py       # directory listing: stat, hidden, collapsed, symlinks, exec
   lang.py       # shebang/extension detection, binary sniffing
   gitignore.py  # `git check-ignore` per directory
+  keymap.py     # default keys, merged with the user's keys.toml
   tree_cli.py   # `ftree` entry point (rich)
   server.py     # `fsb` entry point (web)
   static/       # SPA + vendored JS

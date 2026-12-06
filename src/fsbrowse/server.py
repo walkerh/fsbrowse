@@ -20,6 +20,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit, urlunsplit
 
+from fsbrowse.keymap import (
+    KeymapError,
+    config_path,
+    default_keymap,
+    load_keymap,
+    write_config,
+)
 from fsbrowse.lang import SNIFF_BYTES, detect, is_binary, looks_binary
 from fsbrowse.scan import Entry, list_dir, make_entry, mark_gitignored
 
@@ -91,6 +98,8 @@ def main(argv=None):
     args = parse_args(argv)
     # Show the URL promptly even when stdout is a pipe or log file.
     sys.stdout.reconfigure(line_buffering=True)
+    if args.write_keys:
+        return write_keys(args.force)
     root = Path(args.path)
     if not root.is_dir():
         print(f"fsb: not a directory: {root}", file=sys.stderr)
@@ -101,7 +110,12 @@ def main(argv=None):
             file=sys.stderr,
         )
         raise SystemExit(2)
-    httpd = make_server(root, args.port)
+    try:
+        keymap = load_keymap()
+    except KeymapError as e:
+        print(f"fsb: bad keymap: {e}", file=sys.stderr)
+        raise SystemExit(2) from None
+    httpd = make_server(root, args.port, keymap)
     url = launch_url(httpd)
     print(f"Serving {httpd.root}")
     print(f"    {url}")
@@ -136,11 +150,31 @@ def parse_args(argv=None):
     parser.add_argument(
         "--no-browser", action="store_true", help="Do not open a web browser"
     )
+    parser.add_argument(
+        "--write-keys",
+        action="store_true",
+        help=f"Write {config_path()} with the default keys, commented out, and exit",
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="With --write-keys: overwrite the file"
+    )
     return parser.parse_args(argv)
 
 
-def make_server(root: Path, port: int = 0) -> "FsbServer":
-    return FsbServer(root, port)
+def write_keys(force: bool):
+    try:
+        path = write_config(force=force)
+    except FileExistsError as e:
+        print(f"fsb: {e.filename} exists (--force overwrites it)", file=sys.stderr)
+        raise SystemExit(1) from None
+    print(f"Wrote {path}")
+
+
+def make_server(
+    root: Path, port: int = 0, keymap: list[dict] | None = None
+) -> "FsbServer":
+    """`keymap` defaults to the built-in one (no user file)."""
+    return FsbServer(root, port, keymap or default_keymap())
 
 
 def launch_url(httpd: "FsbServer") -> str:
@@ -168,9 +202,10 @@ def print_tunnel_hint(httpd: "FsbServer"):
 class FsbServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, root: Path, port: int = 0):
+    def __init__(self, root: Path, port: int, keymap: list[dict]):
         super().__init__((BIND_HOST, port), Handler)
         self.root = root.resolve()
+        self.keymap = keymap
         self.port = self.server_address[1]
         self.token = secrets.token_urlsafe(32)
         self.session = secrets.token_urlsafe(32)
@@ -251,6 +286,8 @@ class Handler(BaseHTTPRequestHandler):
             self.api_raw(query)
         elif path == "/api/page":
             self.api_page(query)
+        elif path == "/api/keys":
+            self.send_json(self.server.keymap)
         elif path.startswith("/static/"):
             self.send_static(path.removeprefix("/static/"))
         else:
