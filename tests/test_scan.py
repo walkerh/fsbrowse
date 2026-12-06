@@ -1,4 +1,6 @@
 import os
+import shutil
+import subprocess
 
 import pytest
 
@@ -86,6 +88,19 @@ def test_broken_symlink_inside_root_is_not_outside(root):
 def test_symlink_escaping_via_dotdot_is_outside(root):
     os.symlink("../..", root / "up")
     assert make_entry(root / "up", root=root).outside_root
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_gitignore_reason_and_precedence(root):
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    (root / ".gitignore").write_text("B.txt\n.hidden\n.DS_Store\n")
+    plain = {e.name: e.hidden for e in list_dir(root)}
+    assert plain["B.txt"] is None  # off unless asked for
+    by_name = {e.name: e.hidden for e in list_dir(root, gitignore=True)}
+    assert by_name["B.txt"] == "gitignore"
+    assert by_name[".hidden"] == "gitignore"  # gitignore beats dot
+    assert by_name[".DS_Store"] == "rule"  # rule beats gitignore
+    assert by_name["a_dir"] is None
 
 
 def test_make_entry_missing_is_none(tmp_path):
