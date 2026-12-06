@@ -7,7 +7,8 @@
 - `fsb`: a read-only, loopback-only web file browser (Jupyter-style token
   launch), `server.py`. The server and API are done. The front end in
   `static/` has the list view and routing (`app.js`), the source, Markdown,
-  image, and metadata viewers (`viewer.js`), and preferences in cookies
+  image, and metadata viewers (`viewer.js`), a "Page" link that opens
+  HTML files in their own sandboxed tab via `/site/`, and preferences in cookies
   (`prefs.js`, which also sets the theme before first paint). The TSV
   viewer and the column and tree views are still to come.
 - `ftree`: a terminal directory tree, migrated from `walkerh/ftree`
@@ -29,7 +30,8 @@ The "Security model" and "Untrusted file content" sections of
 `docs/SPEC.md` are requirements, not suggestions. Do not loosen them to
 simplify code: the hostname-only Host check, the per-port cookie name,
 `CSP: sandbox` and `text/plain` for active types on `/api/raw`,
-markdown-it `html: false`, the strict app CSP, path confinement, refusing
+markdown-it `html: false`, the strict app CSP, the `/site/`
+capability, sandbox, and own-origin-only CSP, path confinement, refusing
 `/proc`, `/sys`, and `/dev`, opening regular files only, and running git with `core.fsmonitor=false` and no
 inherited `GIT_*` variables (repos under the root are untrusted). Each
 needs a test that fails if the protection is removed; `tests/test_server.py`

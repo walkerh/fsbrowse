@@ -13,6 +13,8 @@ const IMAGE_EXTS = new Set([
   ".apng", ".avif", ".bmp", ".gif", ".ico", ".jpeg", ".jpg", ".png", ".webp",
 ]);
 const EXTERNAL_SCHEMES = ["http", "https", "mailto"];
+// Opened as a page in its own tab (sandboxed, no script; see server.py).
+const PAGE_EXTS = new Set([".htm", ".html", ".xhtml"]);
 // Highlighting a few MB of text locks up the page; past this, show plain.
 const HIGHLIGHT_LIMIT = 1_000_000; // characters
 
@@ -36,7 +38,7 @@ let markdown = null; // markdown-it instance, made on first use
 function initViewer() {
   for (const id of [
     "viewer", "viewer-info", "viewer-body", "toggle-wrap", "toggle-source",
-    "open-raw", "download", "notice", "notice-text", "load-all",
+    "open-page", "open-raw", "download", "notice", "notice-text", "load-all",
   ]) {
     vel[id] = document.getElementById(id);
   }
@@ -91,6 +93,8 @@ function renderViewer() {
   vel["toggle-source"].hidden = kind !== "markdown";
   vel["toggle-source"].setAttribute("aria-pressed", String(viewer.source));
   const openable = kind !== "meta" || isOpenableFile(entry);
+  vel["open-page"].hidden = kind !== "source" || !PAGE_EXTS.has(entry.ext);
+  vel["open-page"].href = apiUrl("page", viewer.path);
   vel["open-raw"].hidden = kind === "meta";
   vel["open-raw"].href = rawUrlFor(viewer.path);
   vel.download.hidden = !openable;

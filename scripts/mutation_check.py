@@ -63,9 +63,37 @@ MUTATIONS = {
     "frame options": (SERVER, 'self.send_header("X-Frame-Options", "DENY")', "pass"),
     "CORP": (
         SERVER,
-        'self.send_header("Cross-Origin-Resource-Policy", "same-origin")',
+        'self.send_header("Cross-Origin-Resource-Policy", self.corp)',
         "pass",
     ),
+    "CORP same-origin": (
+        SERVER,
+        'corp = "same-origin"',
+        'corp = "cross-origin"',
+    ),
+    "site cap compare": (
+        SERVER,
+        "if not same_secret(cap, self.server.site_cap):",
+        "if False:",
+    ),
+    "site cap own secret": (
+        SERVER,
+        "self.site_cap = secrets.token_urlsafe(32)",
+        "self.site_cap = self.session",
+    ),
+    "site CSP": (SERVER, "self.csp = SITE_CSP.format(origin=self.origin())", "pass"),
+    "site sandbox": (SERVER, '        "sandbox",\n', ""),
+    "site no remote loads": (
+        SERVER,
+        "\"default-src 'none'\",",
+        '"default-src *",',
+    ),
+    "site origin port digits": (
+        SERVER,
+        "if not (port.isascii() and port.isdigit()):",
+        "if False:",
+    ),
+    "site scripts as text": (SERVER, "if ctype in SITE_TYPES:", "if True:"),
     "raw sandbox": (SERVER, "self.csp = RAW_CSP", "pass"),
     "active as text": (
         SERVER,

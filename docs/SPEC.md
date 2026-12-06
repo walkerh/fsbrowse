@@ -57,8 +57,9 @@ fsb [PATH] [--port N] [--no-browser] [--help]
   are not port-scoped, so the port in the name keeps concurrent instances
   from overwriting each other. Then redirect to the same URL with
   the token stripped, so it drops out of the address bar and history.
-- Every request (pages, API, raw files) requires the cookie or the token.
-  Otherwise 403. Compare with `secrets.compare_digest`.
+- Every request (pages, API, raw files) requires the cookie or the token,
+  except `/site/` URLs, which carry their own capability (see "Pages in
+  their own tab"). Otherwise 403. Compare with `secrets.compare_digest`.
 - Check that the `Host` header's hostname is `localhost`, `127.0.0.1`, or
   `[::1]` (defends against DNS rebinding). Ignore the port: through an SSH
   tunnel the browser sends the local forwarded port, not the server's.
@@ -92,6 +93,9 @@ never be executed as part of the app.
   So is every other `text/*` type.
 - SVG is not displayed as an image. Show it as source. Revisit only if there
   is a safe way to render it.
+- HTML files (`.html`, `.htm`, `.xhtml`) show as source, with a "Page" link
+  that opens them rendered in their own tab (e.g. a Sphinx docs tree). See
+  "Pages in their own tab" below.
 - Downloads use `Content-Disposition: attachment`.
 - Markdown is rendered with markdown-it `html: false`, so raw HTML in a
   Markdown file shows as text. Link URLs are limited to relative paths,
@@ -115,6 +119,37 @@ never be executed as part of the app.
   except for output from markdown-it and the highlighter, which escape
   their input.
 
+### Pages in their own tab
+
+An HTML page needs path-style URLs so its relative links, stylesheets, and
+images resolve, and it must stay out of the app's origin. `/api/page?path=REL`
+(session required) redirects to `/site/CAP/REL`, which serves the tree
+under these rules:
+
+- `CAP` is a third per-launch secret (`secrets.token_urlsafe(32)`, distinct
+  from the token and session), compared with `secrets.compare_digest`. It
+  grants read access to the whole root, in place of the cookie: the sandbox
+  gives the page an opaque origin, so the browser sends its subresource
+  requests and link clicks without the `SameSite=Strict` cookie. It lives in
+  memory only, so URLs left in history die with the server.
+- Host check, path confinement, the pseudo-filesystem refusal, and regular
+  files only apply as everywhere else. A directory redirects to a trailing
+  slash and serves its `index.html`.
+- CSP: `sandbox` (no `allow-scripts`, so nothing runs, and no form submits),
+  `default-src 'none'`, and styles (inline allowed), images (`data:`
+  allowed), fonts, and media only from this server, named as
+  `http://HOSTNAME:PORT` from the validated Host header (a non-numeric port
+  is replaced by the server's). No remote loads, so no tracking pixels.
+  `base-uri 'none'`, `form-action 'none'`, `frame-ancestors 'none'`.
+- `text/html`, `application/xhtml+xml`, `text/css`, and `image/svg+xml` are
+  served as themselves; everything else, scripts included, as `/api/raw`
+  would serve it.
+- `Cross-Origin-Resource-Policy: cross-origin` on `/site/` responses only
+  (the page's opaque origin is cross-origin to everything); other headers as
+  for every response.
+- Pages that need JavaScript (search boxes, widgets) do not work. That is
+  the price of never running file content.
+
 ## Server API
 
 Keep the server thin. It lists and serves; all rendering happens in the browser.
@@ -125,6 +160,8 @@ Keep the server thin. It lists and serves; all rendering happens in the browser.
 | `GET /api/list?path=REL` | JSON: `{"path": REL, "entries": [ENTRY, ...]}` |
 | `GET /api/stat?path=REL` | JSON: one ENTRY plus `binary` |
 | `GET /api/raw?path=REL[&max_bytes=N][&download=1]` | File bytes |
+| `GET /api/page?path=REL` | 302 to the file's `/site/` URL |
+| `GET /site/CAP/REL` | A file rendered as a page (see "Pages in their own tab") |
 | `GET /static/...` | App JS/CSS and vendored libraries |
 
 Errors are plain text: 400 (bad parameter, wrong kind of path), 403 (no

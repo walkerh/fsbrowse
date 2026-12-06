@@ -80,6 +80,9 @@ Each loosens something in the SPEC's "Untrusted file content" section, so
 settle the design (and update the SPEC, tests, and mutation check) before
 coding.
 
+- [x] HTML: a "Page" link opens the file in its own tab under `/site/CAP/`
+      (whole-root capability in the path, `sandbox` with no scripts, loads
+      only from this server). See the SPEC's "Pages in their own tab"
 - [ ] SVG: both code and image, so an Image/Source toggle like Markdown's.
       An SVG loaded through `<img>` runs no script and fetches nothing, so
       the risk is only a direct visit to `/api/raw`. Candidate: serve
