@@ -334,7 +334,7 @@ records which:
 | Enter | | Open selection |
 | Backspace | | Go to parent |
 | Esc | | Close viewer, clear filter |
-| Ctrl+1 / Ctrl+2 / Ctrl+3 (and plain 1/2/3) | | List / column / tree view |
+| 1 / 2 / 3 | | List / column / tree view |
 | `/` | | Filter current listing (type-to-filter) |
 | `.` | | Toggle show-hidden (dot, rule-hidden, gitignored) |
 | `r` | | Reload the current view from disk |
@@ -342,7 +342,10 @@ records which:
 | `?` | | Show key help overlay (also a `?` button); Esc, Q, or `?` closes it |
 
 - Plain number and letter keys are ignored while a text input (the filter
-  box, the TSV filters) has focus.
+  box, the TSV filters) has focus; Esc leaves the input first. The view
+  keys take no modifier: Ctrl, Cmd, and Alt plus a digit already switch
+  desktops (a common macOS setting for Ctrl) or browser tabs (Cmd on macOS,
+  Ctrl and Alt on Linux).
 - Inside a viewer (or the column view's focused preview), W/S and arrows
   scroll; A or Esc returns to the listing (or the columns).
 - The keymap lives in one config object (and optionally a user file such as

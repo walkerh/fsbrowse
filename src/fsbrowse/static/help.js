@@ -17,7 +17,8 @@ const ACTION_HELP = [
   ["close", "Close viewer; back from the preview"],
   ["toggleHidden", "Show or hide hidden entries (dot, rule, gitignored)"],
   ["reload", "Reload from disk"],
-  ["maximize", "Maximize the column view's preview (toggle)"],
+  ["maximize", "Maximize the column or tree view's preview (toggle)"],
+  ["view", "List, column, or tree view"],
   ["help", "Show this help"],
 ];
 

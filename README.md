@@ -44,8 +44,8 @@ command. On Linux without a display it skips opening a browser on its own.
 ### Keys
 
 Movement keys are positional: W/A/S/D means those physical keys on any
-layout (`,` `A` `O` `E` on Dvorak). `.`, `r`, `f`, and `?` are the
-characters typed.
+layout (`,` `A` `O` `E` on Dvorak). `.`, `r`, `f`, `?`, and the digits
+are the characters typed.
 
 | Key | Action |
 | --- | --- |
@@ -55,7 +55,8 @@ characters typed.
 | A, ←, Backspace | Go to parent |
 | `.` | Toggle hidden entries (dot-files, rule-hidden, gitignored) |
 | `r` | Reload the listing from disk |
-| `f` | Maximize the column view's preview (toggle) |
+| `f` | Maximize the column or tree view's preview (toggle) |
+| `1` / `2` / `3` | List / column / tree view |
 | `?` | Show the keys (also the `?` button); Esc or Q closes |
 
 Click a column heading to sort by it; folders always come first.
@@ -65,8 +66,8 @@ or Esc goes back to the listing; `r` reloads the file. Files over 2 MiB
 show their first 2 MiB with a "Load all" button. Markdown renders without
 raw HTML and never loads remote images.
 
-The View menu switches between the list, column, and tree views
-(remembered across launches). In the column view, W/S move within a column and A/D
+The View menu, or `1`, `2`, `3`, switches between the list, column, and
+tree views (remembered across launches). In the column view, W/S move within a column and A/D
 between columns; selecting a file previews it on the right. D, →, or
 Enter on a file moves the keys into the preview to scroll it; A, ←, or
 Esc returns to the columns. Only the deepest columns that fit are shown,

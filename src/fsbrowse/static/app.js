@@ -29,7 +29,12 @@ const KEYMAP = [
   { key: ".", action: "toggleHidden" },
   { key: "r", action: "reload" },
   { key: "f", action: "maximize" },
-  { key: "?", action: "help" }, // the same in every view (help.js)
+  // The same in every view. No modifier: Ctrl, Cmd, and Alt plus a digit
+  // already switch desktops or tabs.
+  { key: "1", action: "view", view: "list" },
+  { key: "2", action: "view", view: "columns" },
+  { key: "3", action: "view", view: "tree" },
+  { key: "?", action: "help" }, // help.js
 ];
 
 const LIST_ACTIONS = {
@@ -462,6 +467,8 @@ function onKeyDown(event) {
   event.preventDefault();
   if (binding.action === "help") {
     openHelp();
+  } else if (binding.action === "view") {
+    setView(binding.view);
   } else {
     currentActions()[binding.action]();
   }
@@ -490,11 +497,15 @@ function onRowDoubleClick(event) {
 function initView() {
   state.view = readPref("view", VIEWS, "list"); // from prefs.js
   el.view.value = state.view;
-  el.view.addEventListener("change", () => {
-    state.view = el.view.value;
-    writePref("view", state.view);
-    route({ keepView: true });
-  });
+  el.view.addEventListener("change", () => setView(el.view.value));
+}
+
+function setView(view) {
+  if (view === state.view) return;
+  state.view = view;
+  el.view.value = view;
+  writePref("view", view);
+  route({ keepView: true });
 }
 
 function initTheme() {
