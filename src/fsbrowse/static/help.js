@@ -87,6 +87,7 @@ function onHelpKey(event) {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === "q" || event.key === "Q" || event.key === "?") {
     event.preventDefault();
+    event.stopPropagation(); // else app.js sees ? and reopens it
     el.help.close();
   }
 }
