@@ -38,7 +38,10 @@ fsb [PATH] [--port N] [--no-browser] [--help]
 - On start, print the full URL (with token) to the terminal, then open it in
   the default browser unless `--no-browser`.
 - With `--no-browser`, also print an SSH tunnelling hint, e.g.
-  `ssh -L PORT:localhost:PORT HOST`.
+  `ssh -L PORT:localhost:PORT HOST`. On Linux with no `DISPLAY` or
+  `WAYLAND_DISPLAY`, behave as `--no-browser` (a text browser would take over
+  the terminal).
+- Stdout is line-buffered so the URL appears at once when piped or logged.
 - Ctrl-C shuts down cleanly.
 - Python, packaged with `uv`, runnable as `uv tool install fsbrowse` /
   `uvx --from fsbrowse fsb`.
@@ -61,7 +64,10 @@ fsb [PATH] [--port N] [--no-browser] [--help]
   tunnel the browser sends the local forwarded port, not the server's.
 - Token lives only in memory; a restart invalidates old sessions.
 - Response headers: a tight `Content-Security-Policy`,
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`.
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY`, `Cross-Origin-Resource-Policy: same-origin`, on
+  every response including errors.
+- Request logging is off: request lines can carry the token.
 
 ### Path confinement
 
@@ -83,6 +89,7 @@ never be executed as part of the app.
   and `X-Content-Type-Options: nosniff`.
 - Active types (`text/html`, `image/svg+xml`, `application/xhtml+xml`,
   JavaScript, XML) are served as `text/plain`. They are shown as source.
+  So is every other `text/*` type.
 - SVG is not displayed as an image. Show it as source. Revisit only if there
   is a safe way to render it.
 - Downloads use `Content-Disposition: attachment`.
@@ -91,6 +98,13 @@ never be executed as part of the app.
   `http:`, `https:`, and `mailto:`. No `javascript:` or `data:` URLs.
 - The app CSP allows scripts and styles only from `/static/`
   (`default-src 'self'`, no `unsafe-inline`, no `unsafe-eval`).
+- Repositories under the root are untrusted too. Git reads each repo's own
+  `.git/config`, and settings there can make git run commands (e.g.
+  `core.fsmonitor`). Any git invocation must override such settings on the
+  command line and drop inherited `GIT_*` variables, with a test that plants
+  a hostile config and asserts nothing runs.
+- Only regular files are opened. Pipes, sockets, and devices are listed as
+  `other` and never read (opening a pipe would block).
 - Viewers insert file content as text (`textContent`), never as HTML,
   except for output from markdown-it and the highlighter, which escape
   their input.
@@ -102,23 +116,43 @@ Keep the server thin. It lists and serves; all rendering happens in the browser.
 | Endpoint | Returns |
 | --- | --- |
 | `GET /` | The single-page app |
-| `GET /api/list?path=REL` | JSON directory listing |
-| `GET /api/raw?path=REL` | File bytes, with a guessed `Content-Type` |
+| `GET /api/list?path=REL` | JSON: `{"path": REL, "entries": [ENTRY, ...]}` |
+| `GET /api/stat?path=REL` | JSON: one ENTRY plus `binary` |
+| `GET /api/raw?path=REL[&max_bytes=N][&download=1]` | File bytes |
 | `GET /static/...` | App JS/CSS and vendored libraries |
 
-Listing entry fields: `name`, `type` (`dir`, `file`, `symlink`), `size`,
-`mtime`, `ext`, `hidden` (null, or the reason: `dot`, `rule`, `gitignore`),
-`outside_root` (for symlinks), `exec` (executable bit), `lang` (from
-extension or shebang, see below), `collapsed` (a stub per the shared rules:
-shown but not recursed into).
+Errors are plain text: 400 (bad parameter, wrong kind of path), 403 (no
+session, bad Host, outside the root), 404 (missing), 405 (method).
+
+ENTRY fields: `name`, `type` (`dir`, `file`, `symlink`, or `other` for
+pipes, sockets, and devices, which are never opened; from `lstat`),
+`size`, `mtime` (epoch seconds), `ext` (lowercased, with dot), `hidden`
+(null, or the reason: `rule`, `gitignore`, `dot`, in that precedence),
+`collapsed` (a stub per the shared rules: shown but not recursed into),
+`exec` (executable bit, files only), `lang` (highlight.js id from name,
+extension, or shebang; see below), `outside_root`, `target` (symlink text),
+`target_type` (`dir`, `file`, or null for broken links and links outside the
+root, which are never inspected). For a symlink to a file, `lang` comes from
+the target.
+
+`/api/stat` returns the same ENTRY `/api/list` would, including the
+gitignore reason. Paths are normalized lexically (`docs/..` is the root)
+before confinement.
 
 The server returns every entry with its `hidden` reason; the show-hidden
-toggle filters in the browser.
+toggle filters in the browser. Children of a gitignored directory are
+themselves gitignored, so a directory reached with show-hidden off may list
+nothing visible; the view says how many entries are hidden.
 
-- Large files: `/api/raw` supports a `max_bytes` cap for previews (default
-  2 MB), and viewers show a "file truncated, load all?" notice.
-- Binary detection: sniff the first few KB; binaries get a metadata panel
-  instead of a viewer.
+- Large files: `/api/raw` caps the body at `max_bytes` (default 2 MiB;
+  `0` means no cap; `download=1` is never capped). Headers `X-Fsb-Size`
+  (full size) and `X-Fsb-Truncated` (`1`/`0`) let viewers show a "file
+  truncated, load all?" notice.
+- Binary detection (`/api/stat`): a NUL byte, or over 30% control bytes, in
+  the first 8 KiB; binaries get a metadata panel instead of a viewer.
+- `/api/raw` serves images with their own type (shown via `<img>`), every
+  `text/*` and active type as `text/plain; charset=utf-8`, and anything
+  unknown as `application/octet-stream`.
 - Vendor all front-end libraries locally so it works offline and the CSP can
   stay strict (no CDNs).
 
@@ -149,7 +183,8 @@ Common to all:
 - `.gitignore` detection: per directory, ask `git check-ignore --stdin` with
   that directory as the working directory, so nested repos (a root holding
   many repos) each use their own ignore rules. Skip silently outside a repo
-  or if `git` is missing.
+  or if `git` is missing. Git runs with `-c core.fsmonitor=false` and
+  without inherited `GIT_*` variables (see "Untrusted file content").
 - Folders first, then files, by name (natural sort).
 - The current path is reflected in the URL (`#/path/to/dir`) so back/forward
   and bookmarks work.
@@ -247,7 +282,8 @@ records which:
 src/fsbrowse/
   rules.py      # hide/stub rules (from ftree's constants)
   scan.py       # directory listing: stat, hidden, collapsed, symlinks, exec
-  lang.py       # shebang/extension detection
+  lang.py       # shebang/extension detection, binary sniffing
+  gitignore.py  # `git check-ignore` per directory
   tree_cli.py   # `ftree` entry point (rich)
   server.py     # `fsb` entry point (web)
   static/       # SPA + vendored JS
