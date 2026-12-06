@@ -227,7 +227,7 @@ main.columns-mode {
 .column {
   flex: none;
   box-sizing: border-box;
-  width: 16rem;
+  width: 13rem;
   height: 100%;
   margin: 0;
   padding: 0.25rem 0;
@@ -302,13 +302,23 @@ main.columns-mode {
 }
 
 #preview {
-  flex: 1 0 30rem;
+  flex: 1 1 0;
+  min-width: 20rem;
   height: 100%;
   overflow: auto;
 }
 
 #preview .viewer-bar {
   flex-wrap: wrap;
+}
+
+/* The Full toggle belongs to the preview, not the full-page viewer. */
+#toggle-max {
+  display: none;
+}
+
+#preview #toggle-max {
+  display: inline-block;
 }
 
 #column-view.preview-focus #preview {

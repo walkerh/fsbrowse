@@ -27,6 +27,7 @@ const KEYMAP = [
   { code: "Escape", action: "close" },
   { key: ".", action: "toggleHidden" },
   { key: "r", action: "reload" },
+  { key: "f", action: "maximize" },
 ];
 
 const LIST_ACTIONS = {
@@ -41,6 +42,7 @@ const LIST_ACTIONS = {
   close: () => {}, // clears the filter, once there is one
   toggleHidden: () => setShowHidden(!state.showHidden),
   reload: () => route(),
+  maximize: () => {}, // the column view's preview only
 };
 
 // Inside a viewer, movement keys scroll; A, Esc, and Backspace go back.
@@ -56,6 +58,7 @@ const VIEWER_ACTIONS = {
   close: goParent,
   toggleHidden: () => setShowHidden(!state.showHidden),
   reload: () => route({ keepView: true }),
+  maximize: () => {}, // already full-page
 };
 
 const COLUMN_ACTIONS = {
@@ -70,6 +73,7 @@ const COLUMN_ACTIONS = {
   close: () => {}, // clears the filter, once there is one
   toggleHidden: () => setShowHidden(!state.showHidden),
   reload: () => route({ keepView: true }),
+  maximize: toggleMaximize,
 };
 
 // The column view's preview scrolls like the viewer; going back returns
@@ -78,6 +82,7 @@ const PREVIEW_ACTIONS = {
   ...VIEWER_ACTIONS,
   parent: () => setColumnFocus("columns"),
   close: () => setColumnFocus("columns"),
+  maximize: toggleMaximize,
 };
 
 const VIEWS = ["list", "columns"];
@@ -147,6 +152,7 @@ function main() {
   for (const id of [
     "crumbs", "view", "show-hidden", "theme", "main", "list-view", "listing",
     "status", "viewer", "column-view", "columns", "preview", "preview-status",
+    "toggle-max",
   ]) {
     el[id] = document.getElementById(id);
   }

@@ -223,7 +223,12 @@ a link opens in the reader's own view.
    folders first, then by name; the selected entry stays shown even when
    hidden. Enter, D, or → on a file moves the keys into the preview, where
    they scroll as in the viewer; A, ←, Backspace, or Esc return to the
-   columns. The preview loads a moment after the selection settles, so
+   columns. Only the deepest columns that fit are shown (the selection's,
+   and a selected folder's own, always), leaving the preview 60% of the
+   width; the breadcrumbs show the whole path. `f` (or the preview's Full
+   button) toggles maximize: while the preview has the keys it fills the
+   view, and the setting stays on (an `fsb_pref_maximize` cookie) as you
+   move between files. The preview loads a moment after the selection settles, so
    holding a key down does not fetch every file passed. Listings are
    reused while the selection moves up and down; any other navigation, or
    `r`, fetches them again.
@@ -324,6 +329,7 @@ records which:
 | `/` | | Filter current listing (type-to-filter) |
 | `.` | | Toggle show-hidden (dot, rule-hidden, gitignored) |
 | `r` | | Reload the current view from disk |
+| `f` | | Maximize the column view's preview (toggle) |
 | `?` | | Show key help overlay |
 
 - Plain number and letter keys are ignored while a text input (the filter

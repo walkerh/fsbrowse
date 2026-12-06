@@ -45,7 +45,8 @@ command. On Linux without a display it skips opening a browser on its own.
 ### Keys
 
 Movement keys are positional: W/A/S/D means those physical keys on any
-layout (`,` `A` `O` `E` on Dvorak). `.` and `r` are the characters typed.
+layout (`,` `A` `O` `E` on Dvorak). `.`, `r`, and `f` are the characters
+typed.
 
 | Key | Action |
 | --- | --- |
@@ -67,7 +68,9 @@ The View menu switches between the list and the column view (remembered
 across launches). In the column view, W/S move within a column and A/D
 between columns; selecting a file previews it on the right. D, →, or
 Enter on a file moves the keys into the preview to scroll it; A, ←, or
-Esc returns to the columns.
+Esc returns to the columns. Only the deepest columns that fit are shown,
+so the preview keeps most of the width. `f` (or the Full button)
+maximizes the preview whenever it has the keys, until pressed again.
 
 ## ftree
 

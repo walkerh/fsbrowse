@@ -4,25 +4,36 @@
 // entry: moving up and down replaces the history entry, moving between
 // columns adds one.
 //
+// Only the deepest columns that fit are shown, leaving the preview most of
+// the width (the breadcrumbs show the whole path). Maximized, the preview
+// fills the view whenever it has the keys.
+//
 // File names are untrusted: they are inserted with textContent only.
 
 "use strict";
 
 const PREVIEW_DELAY = 120; // ms the selection must settle before a preview loads
+const PREVIEW_SHARE = 0.6; // of the view's width, kept for the preview
 const NAME_SORT = { key: "name", dir: 1 };
 
 const columns = {
   listings: new Map(), // directory key -> entries, reused on up/down moves
   dirs: [], // rendered columns: { path, visible, selected }
   focus: "columns", // where the keys go: columns or preview
+  maximized: false, // the preview fills the view while it has the keys
 };
 
 // Entry points (called from app.js)
 
 function initColumns() {
+  columns.maximized = readPref("maximize", ["0", "1"], "0") === "1"; // prefs.js
   el.columns.addEventListener("click", onColumnClick);
   el.columns.addEventListener("dblclick", onColumnDoubleClick);
   el.preview.addEventListener("mousedown", () => setColumnFocus("preview"));
+  el["toggle-max"].addEventListener("click", toggleMaximize);
+  window.addEventListener("resize", () => {
+    if (state.mode === "columns") applyColumnLayout();
+  });
 }
 
 // Show the columns for a selected path. isCurrent() turns false if the user
@@ -67,6 +78,7 @@ async function showColumns(path, isCurrent, { keepView = false, cached = false }
 
 function showColumnError(path, err) {
   setMode("columns");
+  setColumnFocus("columns");
   columns.dirs = [];
   el.columns.replaceChildren();
   el.preview.hidden = false;
@@ -127,6 +139,17 @@ function columnOpen() {
 function setColumnFocus(focus) {
   columns.focus = focus;
   el["column-view"].classList.toggle("preview-focus", columns.focus === "preview");
+  applyColumnLayout();
+}
+
+// Maximizing also gives the preview the keys, so it shows at once.
+function toggleMaximize() {
+  const col = focusedColumn();
+  const entry = col?.visible[col.selected];
+  if (!entry || isDir(entry)) return; // no file selected
+  columns.maximized = !columns.maximized;
+  writePref("maximize", columns.maximized ? "1" : "0");
+  setColumnFocus(columns.maximized ? "preview" : columns.focus);
 }
 
 // Rendering
@@ -147,6 +170,25 @@ function renderColumns(path, lists, child) {
     nodes[i].scrollTop = scrolls.get(dirKey(col.path)) ?? 0;
     nodes[i].querySelector("li.selected")?.scrollIntoView({ block: "nearest" });
   });
+  applyColumnLayout();
+}
+
+// Hide the columns when the maximized preview has the keys; otherwise show
+// the deepest columns that fit beside the preview's share of the width
+// (always the selection's column, and a selected folder's own).
+function applyColumnLayout() {
+  const previewShown = !el.preview.hidden;
+  el["toggle-max"].setAttribute("aria-pressed", String(columns.maximized));
+  el.columns.hidden = columns.maximized && columns.focus === "preview" && previewShown;
+  if (el.columns.hidden) return;
+  const nodes = [...el.columns.children];
+  for (const node of nodes) node.hidden = false;
+  const width = nodes[0]?.offsetWidth;
+  if (!width) return;
+  const room = el["column-view"].clientWidth * (previewShown ? 1 - PREVIEW_SHARE : 1);
+  const least = Math.min(nodes.length, previewShown ? 1 : 2);
+  const fit = Math.max(Math.floor(room / width), least);
+  for (const node of nodes.slice(0, Math.max(nodes.length - fit, 0))) node.hidden = true;
   scrollColumnsToEnd();
 }
 
@@ -210,6 +252,7 @@ async function showPreview(entry, path, isCurrent, keepView) {
   el.preview.hidden = false;
   el["preview-status"].hidden = true;
   el.preview.classList.add("stale");
+  applyColumnLayout();
   const scroll = el.preview.scrollTop;
   await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY));
   if (!isCurrent()) return;
@@ -220,12 +263,12 @@ async function showPreview(entry, path, isCurrent, keepView) {
   el.viewer.hidden = false;
   el.preview.classList.remove("stale");
   el.preview.scrollTop = keepView ? scroll : 0;
-  scrollColumnsToEnd(); // the preview may have just appeared
 }
 
 function hidePreview() {
   el.preview.hidden = true;
   el.viewer.hidden = true;
+  applyColumnLayout();
 }
 
 // Event handlers
