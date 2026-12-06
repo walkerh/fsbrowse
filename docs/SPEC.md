@@ -269,7 +269,15 @@ starts with `#!`, detect the language from the interpreter:
   in the browser's viewer. Remote images are not loaded (the app CSP allows
   only `'self'`, so no tracking pixels); they become links instead.
 - **TSV (and CSV)**: interactive table built on Tabulator, with column sort
-  and per-column filter plus a global filter. Header row detected.
+  (numbers numerically, else natural order) and per-column filter plus a
+  global filter. `.tsv` and `.tab` split on tabs with no quoting; `.csv`
+  follows RFC 4180. The first row is taken as a header if its values are
+  non-empty, non-numeric, and distinct, and none recurs below in its own
+  column; a Header button overrides that, and Source shows the text.
+  Tabulator inserts cell values and column titles as HTML by default, so
+  every column has formatters that return text nodes, and features that
+  render HTML (tooltips, header menus) stay off. Its script loads on first
+  use.
 - **Images**: displayed inline.
 - **Everything else**: metadata panel (size, mtime, type) and a raw download
   link.

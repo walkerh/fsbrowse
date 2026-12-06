@@ -248,6 +248,88 @@ button[aria-pressed="true"] {
   margin-left: 0.5rem;
 }
 
+#table-filter {
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+/* Tables: the viewer fills the main area and Tabulator scrolls inside it
+   (its virtual rendering needs a fixed height). Colours follow the theme. */
+
+#viewer.table-mode {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+#viewer.table-mode #viewer-body {
+  flex: 1;
+  min-height: 0;
+}
+
+#viewer-body .table-view {
+  height: 100%;
+}
+
+#viewer-body .tabulator {
+  border: 0;
+  background: var(--bg);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+#viewer-body .tabulator .tabulator-header,
+#viewer-body .tabulator .tabulator-header .tabulator-col {
+  border-color: var(--border);
+  background: var(--header-bg);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+#viewer-body .tabulator .tabulator-header .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover {
+  background: var(--hover-bg);
+}
+
+#viewer-body .tabulator .tabulator-header-filter input {
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-weight: normal;
+}
+
+#viewer-body .tabulator .tabulator-tableholder .tabulator-table {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#viewer-body .tabulator .tabulator-row {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+#viewer-body .tabulator .tabulator-row.tabulator-row-even {
+  background: var(--header-bg);
+}
+
+#viewer-body .tabulator .tabulator-row.tabulator-selectable:hover {
+  background: var(--hover-bg);
+}
+
+#viewer-body .tabulator .tabulator-row .tabulator-cell {
+  border-color: var(--border);
+}
+
+#viewer-body .tabulator .tabulator-placeholder-contents {
+  color: var(--muted);
+}
+
 /* Source: one .line per line; numbers come from a CSS counter. */
 
 .code {

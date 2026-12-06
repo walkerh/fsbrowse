@@ -63,7 +63,7 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
 ## 4. TSV table viewer
 
-- [ ] Tabulator viewer: sort, per-column and global filters, header detection
+- [x] Tabulator viewer: sort, per-column and global filters, header detection
 
 ## 5. Column and tree views
 
@@ -118,5 +118,7 @@ coding.
 ## 8. Later
 
 - [ ] Textual TUI sharing `scan.py`, `rules.py`, `lang.py`
-- [ ] Playwright smoke tests
+- [ ] Playwright smoke tests. Include a TSV whose header and cells hold
+      markup with an `onerror` handler, asserting it shows as text and runs
+      nothing (the text-node formatters are untested until then)
 - [ ] Rewrite `docs/SPEC.md` as `docs/DESIGN.md`

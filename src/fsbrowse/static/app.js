@@ -45,12 +45,12 @@ const LIST_ACTIONS = {
 
 // Inside a viewer, movement keys scroll; A, Esc, and Backspace go back.
 const VIEWER_ACTIONS = {
-  up: () => el.main.scrollBy({ top: -SCROLL_STEP }),
-  down: () => el.main.scrollBy({ top: SCROLL_STEP }),
-  first: () => el.main.scrollTo({ top: 0 }),
-  last: () => el.main.scrollTo({ top: el.main.scrollHeight }),
-  pageUp: () => el.main.scrollBy({ top: -0.85 * el.main.clientHeight }),
-  pageDown: () => el.main.scrollBy({ top: 0.85 * el.main.clientHeight }),
+  up: () => scroller().scrollBy({ top: -SCROLL_STEP }),
+  down: () => scroller().scrollBy({ top: SCROLL_STEP }),
+  first: () => scroller().scrollTo({ top: 0 }),
+  last: () => scroller().scrollTo({ top: scroller().scrollHeight }),
+  pageUp: () => scroller().scrollBy({ top: -0.85 * scroller().clientHeight }),
+  pageDown: () => scroller().scrollBy({ top: 0.85 * scroller().clientHeight }),
   parent: goParent,
   open: () => {},
   close: goParent,
@@ -59,6 +59,7 @@ const VIEWER_ACTIONS = {
 };
 
 const SCROLL_STEP = 40; // pixels
+const scroller = () => viewerScroller() ?? el.main;
 
 const HIDDEN_LABELS = {
   rule: "hidden by rule",
