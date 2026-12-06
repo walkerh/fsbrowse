@@ -75,10 +75,10 @@ coding.
       the risk is only a direct visit to `/api/raw`. Candidate: serve
       `image/svg+xml` only when `Sec-Fetch-Dest: image`, otherwise keep
       `text/plain`; the `sandbox` CSP stays either way.
-- [ ] PDF: the app CSP has `frame-src 'none'` and `object-src 'none'`, and
-      the browser's PDF viewer will not run under `CSP: sandbox`. Options:
-      open in a new tab with a narrower exemption for `application/pdf`, or
-      vendor pdf.js (large; needs a worker, so `worker-src`)
+- [ ] PDF: open in a separate tab with the browser's own viewer (not
+      embedded: the app CSP has `frame-src 'none'` and `object-src 'none'`).
+      Check whether that viewer runs under `CSP: sandbox` on `/api/raw`; if
+      not, decide how narrow an exemption for `application/pdf` can be
 - [ ] Mermaid: fenced ` ```mermaid ` blocks in Markdown, and `.mmd` files
       (with a source toggle). mermaid.js is large, and its SVG output relies
       on inline `<style>`, which the app CSP blocks. Candidate: render with
