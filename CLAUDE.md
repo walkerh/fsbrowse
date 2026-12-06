@@ -30,8 +30,9 @@ markdown-it `html: false`, the strict app CSP, path confinement, refusing
 `/proc`, `/sys`, and `/dev`, opening regular files only, and running git with `core.fsmonitor=false` and no
 inherited `GIT_*` variables (repos under the root are untrusted). Each
 needs a test that fails if the protection is removed; `tests/test_server.py`
-holds them. When adding or changing a protection, check its test by
-temporarily removing the protection and confirming the test fails.
+holds them. `scripts/mutation_check.py` removes each protection in turn and
+confirms a test fails; run it after changing security code, and when adding
+or changing a protection, add or update its mutation there.
 
 ## Development
 
@@ -40,6 +41,7 @@ uv sync
 uv run pre-commit install --hook-type pre-commit --hook-type commit-msg
 uv run pytest
 uv run ruff check
+scripts/mutation_check.py   # slow (~1 min): every protection is tested
 ```
 
 Run `uv lock` whenever `pyproject.toml` changes and commit `uv.lock` with
