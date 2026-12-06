@@ -321,7 +321,10 @@ a README pointing here.
 4. TSV table viewer.
 5. Column view, then tree view, and view switching.
 6. Configurable keymap and the `?` help overlay.
-7. Later: interactive Textual TUI sharing `scan.py`, `rules.py`, and
+7. More viewers: SVG (image and source), PDF, and Mermaid diagrams, once
+   each has a design that keeps file content from running on the app's
+   origin.
+8. Later: interactive Textual TUI sharing `scan.py`, `rules.py`, and
    `lang.py`, with the same keymap.
 
 ## Open questions

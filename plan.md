@@ -64,7 +64,29 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 - [ ] Keymap config object; optional `~/.config/fsb/keys.toml`
 - [ ] `?` overlay showing keys as labelled on the user's layout
 
-## 7. Later
+## 7. More viewers
+
+Each loosens something in the SPEC's "Untrusted file content" section, so
+settle the design (and update the SPEC, tests, and mutation check) before
+coding.
+
+- [ ] SVG: both code and image, so an Image/Source toggle like Markdown's.
+      An SVG loaded through `<img>` runs no script and fetches nothing, so
+      the risk is only a direct visit to `/api/raw`. Candidate: serve
+      `image/svg+xml` only when `Sec-Fetch-Dest: image`, otherwise keep
+      `text/plain`; the `sandbox` CSP stays either way.
+- [ ] PDF: the app CSP has `frame-src 'none'` and `object-src 'none'`, and
+      the browser's PDF viewer will not run under `CSP: sandbox`. Options:
+      open in a new tab with a narrower exemption for `application/pdf`, or
+      vendor pdf.js (large; needs a worker, so `worker-src`)
+- [ ] Mermaid: fenced ` ```mermaid ` blocks in Markdown, and `.mmd` files
+      (with a source toggle). mermaid.js is large, and its SVG output relies
+      on inline `<style>`, which the app CSP blocks. Candidate: render with
+      `securityLevel: "strict"` and show the SVG through `<img>` from a
+      `blob:` URL (adds `blob:` to `img-src`); check whether it needs
+      `unsafe-eval`
+
+## 8. Later
 
 - [ ] Textual TUI sharing `scan.py`, `rules.py`, `lang.py`
 - [ ] Playwright smoke tests
