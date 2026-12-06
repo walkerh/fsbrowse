@@ -34,6 +34,7 @@ DEFAULT_KEYS: dict[str, list[str]] = {
     "toggleHidden": ["."],
     "reload": ["r"],
     "maximize": ["f"],
+    "copyPath": ["c"],
     # No modifier: Ctrl, Cmd, and Alt plus a digit already switch desktops
     # or tabs.
     "viewList": ["1"],

@@ -10,6 +10,7 @@
 <body>
   <header>
     <nav id="crumbs" aria-label="Path"></nav>
+    <button type="button" id="copy-path" title="Copy the selection's absolute path (c)">Copy path</button>
     <div class="controls">
       <label title="View (1, 2, 3)">
         View
@@ -86,6 +87,7 @@
       <div id="viewer-body"></div>
     </section>
   </main>
+  <p id="toast" role="status" hidden></p>
   <script src="/static/vendor/highlight.js/highlight.min.js"></script>
   <script src="/static/vendor/highlight.js/languages/awk.min.js"></script>
   <script src="/static/vendor/highlight.js/languages/dockerfile.min.js"></script>

@@ -107,7 +107,7 @@ coding.
       `securityLevel: "strict"` and show the SVG through `<img>` from a
       `blob:` URL (adds `blob:` to `img-src`); check whether it needs
       `unsafe-eval`
-- [ ] Copy path: a button (and later a key) that copies an absolute path
+- [x] Copy path: a button (and the `c` key) that copies an absolute path
       with `navigator.clipboard` (available: loopback is a secure context).
       In the viewer it copies the file's path; in a directory view, the
       selected entry's path, or the current directory's when nothing is
@@ -115,10 +115,10 @@ coding.
       trailing slash. Shown always, local or remote: pasted into Chrome it
       opens a local file with the browser's own handling, so pages that
       need JavaScript (e.g. Sphinx search, which `/site/` cannot run) work;
-      on a cluster it is a path to paste into an SSH session. The API is
-      root-relative today, so this exposes the root's absolute path to the
-      front end for the first time: settle that in the SPEC first (e.g. an
-      absolute `root` in `/api/list`, or a `path` field in `/api/stat`).
+      on a cluster it is a path to paste into an SSH session. The API was
+      root-relative, so this exposes the root's absolute path to the
+      front end for the first time: settled as `root` in the new `/api/config`
+      (which also carries the keymap that `/api/keys` did).
       A lexical path (root joined with the browsed path), not the resolved
       one, so symlinked directories copy as browsed
 

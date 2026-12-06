@@ -19,6 +19,7 @@ const ACTION_HELP = [
   ["toggleHidden", "Show or hide hidden entries (dot, rule, gitignored)"],
   ["reload", "Reload from disk"],
   ["maximize", "Maximize the column or tree view's preview (toggle)"],
+  ["copyPath", "Copy the selection's absolute path"],
   ["viewList", "List view"],
   ["viewColumns", "Column view"],
   ["viewTree", "Tree view"],

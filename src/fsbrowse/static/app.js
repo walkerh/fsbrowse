@@ -8,12 +8,13 @@
 
 // Bindings match KeyboardEvent.code (positional: the key's place on the
 // keyboard, whatever the layout) or KeyboardEvent.key (mnemonic: the
-// character typed). From /api/keys: the defaults in keymap.py, merged
+// character typed). From /api/config: the defaults in keymap.py, merged
 // with the user's keys.toml.
 let KEYMAP = [];
 
 // Actions that do the same in every view.
 const GLOBAL_ACTIONS = {
+  copyPath: () => copyPath(),
   viewList: () => setView("list"),
   viewColumns: () => setView("columns"),
   viewTree: () => setView("tree"),
@@ -141,6 +142,7 @@ const state = {
   visible: [], // entries shown, in display order
   selected: 0, // index into visible
   showHidden: false,
+  root: null, // the root's absolute path as launched, from /api/config
   sort: { key: "name", dir: 1 },
   lastSelected: new Map(), // directory key -> name selected there
   loadSeq: 0, // ignores responses to superseded requests
@@ -157,7 +159,7 @@ function main() {
     "crumbs", "view", "show-hidden", "theme", "main", "list-view", "listing",
     "status", "viewer", "split-view", "columns", "tree", "preview",
     "preview-status", "toggle-max", "help-button", "help", "help-keys",
-    "help-close",
+    "help-close", "copy-path", "toast",
   ]) {
     el[id] = document.getElementById(id);
   }
@@ -175,17 +177,20 @@ function main() {
   }
   el.tbody.addEventListener("click", onRowClick);
   el.tbody.addEventListener("dblclick", onRowDoubleClick);
+  el["copy-path"].addEventListener("click", copyPath);
   document.addEventListener("keydown", onKeyDown);
   window.addEventListener("hashchange", () => route());
-  loadKeymap();
+  loadConfig();
   route();
 }
 
-async function loadKeymap() {
+async function loadConfig() {
   try {
-    KEYMAP = await getJson("/api/keys");
+    const config = await getJson("/api/config");
+    state.root = config.root;
+    KEYMAP = config.keys;
   } catch (err) {
-    console.error("Cannot load the keymap:", err); // the mouse still works
+    console.error("Cannot load the config:", err); // the mouse still works
   }
 }
 
@@ -476,6 +481,40 @@ function onRowDoubleClick(event) {
   if (event.target.closest("a")) return; // the link already opened it
   const row = event.target.closest("tr");
   if (row) openEntry(state.visible[Number(row.dataset.index)]);
+}
+
+// Copy path
+
+// Copy the selection's absolute path: in the list view the selected entry
+// (the directory itself when empty); elsewhere the hash names the
+// selection.
+async function copyPath() {
+  if (state.root === null) {
+    showToast("Cannot copy: the root's path has not loaded", true);
+    return;
+  }
+  const name = state.mode === "list" ? selectedName() : undefined;
+  const text = absolutePath(name === undefined ? state.path : [...state.path, name]);
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("Copied " + text);
+  } catch (err) {
+    showToast(`Cannot copy ${text} (${err.message})`, true);
+  }
+}
+
+function absolutePath(path) {
+  return [state.root.replace(/\/+$/, ""), ...path].join("/") || "/";
+}
+
+let toastTimer = 0;
+
+function showToast(message, isError = false) {
+  el.toast.textContent = message;
+  el.toast.classList.toggle("error", isError);
+  el.toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.toast.hidden = true; }, isError ? 6000 : 2500);
 }
 
 // Settings

@@ -26,7 +26,7 @@ flag; `ftree` omits `hidden == "rule"` entries and shows dot-files.
 sniffs binaries; `gitignore.py` asks `git check-ignore` per directory.
 `keymap.py` holds the default keys and merges the optional
 `~/.config/fsb/keys.toml` over them; the front end gets the result from
-`/api/keys` and has no keymap of its own. A new action needs an entry in
+`/api/config` and has no keymap of its own. A new action needs an entry in
 `DEFAULT_KEYS`, a handler in `app.js`, and a line in `help.js`'s
 `ACTION_HELP` (`tests/test_keymap.py` checks all three).
 

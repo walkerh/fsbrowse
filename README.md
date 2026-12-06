@@ -44,7 +44,7 @@ command. On Linux without a display it skips opening a browser on its own.
 ### Keys
 
 Movement keys are positional: W/A/S/D means those physical keys on any
-layout (`,` `A` `O` `E` on Dvorak). `.`, `r`, `f`, `?`, and the digits
+layout (`,` `A` `O` `E` on Dvorak). `.`, `r`, `f`, `c`, `?`, and the digits
 are the characters typed.
 
 | Key | Action |
@@ -56,6 +56,7 @@ are the characters typed.
 | `.` | Toggle hidden entries (dot-files, rule-hidden, gitignored) |
 | `r` | Reload the listing from disk |
 | `f` | Maximize the column or tree view's preview (toggle) |
+| `c` | Copy the selection's absolute path (also the Copy path button) |
 | `1` / `2` / `3` | List / column / tree view |
 | `?` | Show the keys (also the `?` button); Esc, Q, or `?` closes |
 
@@ -79,6 +80,12 @@ closes. `fsb` refuses to start if the file names an unknown action or key,
 or binds one key to two actions.
 
 Click a column heading to sort by it; folders always come first.
+
+Copy path copies the selected entry's path (in the list view, the folder
+itself when it is empty) as you launched `fsb`, symlinks not resolved.
+Paste it into Chrome's address bar to open a page with JavaScript working,
+which `fsb`'s own Page tab cannot run, or into an SSH session on a
+cluster.
 
 In a file viewer, W/S, the arrows, and PgUp/PgDn scroll; A, ←, Backspace,
 or Esc goes back to the listing; `r` reloads the file. Files over 2 MiB

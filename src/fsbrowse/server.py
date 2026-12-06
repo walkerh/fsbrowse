@@ -205,6 +205,9 @@ class FsbServer(ThreadingHTTPServer):
     def __init__(self, root: Path, port: int, keymap: list[dict]):
         super().__init__((BIND_HOST, port), Handler)
         self.root = root.resolve()
+        # The root as launched, for copied paths: absolute, but symlinks
+        # kept, so a path reads as browsed. Never used to open files.
+        self.launch_root = Path(os.path.abspath(root))
         self.keymap = keymap
         self.port = self.server_address[1]
         self.token = secrets.token_urlsafe(32)
@@ -286,8 +289,10 @@ class Handler(BaseHTTPRequestHandler):
             self.api_raw(query)
         elif path == "/api/page":
             self.api_page(query)
-        elif path == "/api/keys":
-            self.send_json(self.server.keymap)
+        elif path == "/api/config":
+            self.send_json(
+                {"root": str(self.server.launch_root), "keys": self.server.keymap}
+            )
         elif path.startswith("/static/"):
             self.send_static(path.removeprefix("/static/"))
         else:

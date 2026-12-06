@@ -168,7 +168,7 @@ Keep the server thin. It lists and serves; all rendering happens in the browser.
 | `GET /api/stat?path=REL` | JSON: one ENTRY plus `binary` |
 | `GET /api/raw?path=REL[&max_bytes=N][&download=1]` | File bytes |
 | `GET /api/page?path=REL` | 302 to the file's `/site/` URL |
-| `GET /api/keys` | JSON: the keymap, `[{"key" or "code": K, "action": A}, ...]` |
+| `GET /api/config` | JSON: `{"root": ABS, "keys": [{"key" or "code": K, "action": A}, ...]}` |
 | `GET /site/CAP/REL` | A file rendered as a page (see "Pages in their own tab") |
 | `GET /static/...` | App JS/CSS and vendored libraries |
 
@@ -186,6 +186,12 @@ opened: outside the root or in a system pseudo-filesystem), `target`
 (symlink text), `target_type` (`dir`, `file`, or null for broken and blocked
 links, which are never inspected). For a symlink to a file, `lang` comes from
 the target.
+
+`/api/config` is fetched once at startup. `root` is the root's absolute
+path as launched (made absolute and normalized lexically, symlinks not
+resolved), so a copied path reads as browsed; it is the only absolute path
+the API exposes, and every other path stays root-relative. `keys` is the
+keymap (see "Keyboard").
 
 `/api/stat` returns the same ENTRY `/api/list` would, including the
 gitignore reason. Paths are normalized lexically (`docs/..` is the root)
@@ -274,6 +280,16 @@ Common to all:
 - The current path is reflected in the URL (`#/path/to/dir`) so back/forward
   and bookmarks work.
 - Breadcrumb bar at the top.
+- **Copy path** (`c`, or the Copy button by the breadcrumbs) puts an
+  absolute path on the clipboard with `navigator.clipboard` (loopback,
+  even through an SSH tunnel, is a secure context). It copies what is
+  selected: in the list view the selected entry, or the directory itself
+  when empty; in the viewer, column, and tree views, the entry the hash
+  names. The path is `root` from `/api/config` joined with the browsed
+  segments, as typed rather than resolved, with no trailing slash and no
+  shell quoting, so it pastes into Chrome's address bar (opening a local
+  file with the browser's own handling, scripts included) or into an SSH
+  session. A brief status line shows what was copied.
 
 ## File viewers
 
@@ -347,6 +363,7 @@ records which:
 | `.` | | Toggle show-hidden (dot, rule-hidden, gitignored) |
 | `r` | | Reload the current view from disk |
 | `f` | | Maximize the column view's preview (toggle) |
+| `c` | | Copy the selection's absolute path |
 | `?` | | Show key help overlay (also a `?` button); Esc, Q, or a help key closes it |
 
 - Plain number and letter keys are ignored while a text input (the filter
@@ -364,7 +381,7 @@ records which:
   keeps them, and `[]` unbinds. One character is a mnemonic key
   (`KeyboardEvent.key`); a longer name is positional (`KeyboardEvent.code`).
   Esc stays bound to close and cannot be bound elsewhere. The server merges
-  and checks the file at startup and serves the result as `/api/keys`;
+  and checks the file at startup and serves the result in `/api/config`;
   the front end has no keymap of its own.
 
 ## Suggested stack

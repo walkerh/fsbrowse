@@ -114,7 +114,7 @@ def test_any_invalid_token_among_several_is_forbidden(srv):
         "/static/app.js",
         "/api/stat?path=data.tsv",
         "/api/page?path=page.html",
-        "/api/keys",
+        "/api/config",
     ],
 )
 def test_no_credentials_is_forbidden(srv, path):
@@ -711,8 +711,25 @@ def test_unknown_route_is_404(srv):
     assert request(srv, "/nope")[0] == 404
 
 
-def test_keys_default_to_built_in_keymap(srv):
-    assert json_get(srv, "/api/keys") == default_keymap()
+def test_config_keys_default_to_built_in_keymap(srv):
+    assert json_get(srv, "/api/config")["keys"] == default_keymap()
+
+
+def test_config_root_is_absolute_root(srv, root):
+    assert json_get(srv, "/api/config")["root"] == str(root)
+
+
+def test_config_root_keeps_symlinks_and_normalizes(tmp_path, monkeypatch):
+    real = tmp_path / "real"
+    (real / "sub").mkdir(parents=True)
+    (tmp_path / "link").symlink_to(real)
+    monkeypatch.chdir(tmp_path)
+    httpd = fsb.make_server(Path("link/sub/.."), 0)
+    try:
+        assert httpd.launch_root == tmp_path / "link"
+        assert httpd.root == real.resolve()
+    finally:
+        httpd.server_close()
 
 
 # CLI
