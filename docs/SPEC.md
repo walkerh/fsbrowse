@@ -330,7 +330,7 @@ records which:
 | `.` | | Toggle show-hidden (dot, rule-hidden, gitignored) |
 | `r` | | Reload the current view from disk |
 | `f` | | Maximize the column view's preview (toggle) |
-| `?` | | Show key help overlay |
+| `?` | | Show key help overlay (also a `?` button); Esc, Q, or `?` closes it |
 
 - Plain number and letter keys are ignored while a text input (the filter
   box, the TSV filters) has focus.

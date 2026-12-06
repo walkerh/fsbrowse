@@ -75,7 +75,8 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 ## 6. Keymap and help
 
 - [ ] Keymap config object; optional `~/.config/fsb/keys.toml`
-- [ ] `?` overlay showing keys as labelled on the user's layout
+- [x] `?` overlay showing keys as labelled on the user's layout (also a
+      header button; Esc, Q, or `?` closes it)
 
 ## 7. More viewers
 

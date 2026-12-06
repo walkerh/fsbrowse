@@ -45,8 +45,8 @@ command. On Linux without a display it skips opening a browser on its own.
 ### Keys
 
 Movement keys are positional: W/A/S/D means those physical keys on any
-layout (`,` `A` `O` `E` on Dvorak). `.`, `r`, and `f` are the characters
-typed.
+layout (`,` `A` `O` `E` on Dvorak). `.`, `r`, `f`, and `?` are the
+characters typed.
 
 | Key | Action |
 | --- | --- |
@@ -56,6 +56,8 @@ typed.
 | A, ←, Backspace | Go to parent |
 | `.` | Toggle hidden entries (dot-files, rule-hidden, gitignored) |
 | `r` | Reload the listing from disk |
+| `f` | Maximize the column view's preview (toggle) |
+| `?` | Show the keys (also the `?` button); Esc or Q closes |
 
 Click a column heading to sort by it; folders always come first.
 

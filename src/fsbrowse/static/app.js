@@ -1,5 +1,6 @@
 // fsb single-page app: list view, breadcrumbs, #/path routing, keyboard.
-// The file viewers are in viewer.js, the column view in columns.js.
+// The file viewers are in viewer.js, the column view in columns.js, the
+// key help in help.js.
 //
 // File names are untrusted: they are inserted with textContent only.
 
@@ -28,6 +29,7 @@ const KEYMAP = [
   { key: ".", action: "toggleHidden" },
   { key: "r", action: "reload" },
   { key: "f", action: "maximize" },
+  { key: "?", action: "help" }, // the same in every view (help.js)
 ];
 
 const LIST_ACTIONS = {
@@ -152,13 +154,14 @@ function main() {
   for (const id of [
     "crumbs", "view", "show-hidden", "theme", "main", "list-view", "listing",
     "status", "viewer", "column-view", "columns", "preview", "preview-status",
-    "toggle-max",
+    "toggle-max", "help-button", "help", "help-keys", "help-close",
   ]) {
     el[id] = document.getElementById(id);
   }
   el.tbody = el.listing.tBodies[0];
   initViewer();
   initColumns();
+  initHelp();
   initView();
   initTheme();
   initShowHidden();
@@ -418,6 +421,7 @@ function pageSize() {
 
 function onKeyDown(event) {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (el.help.open) return; // help.js handles its own keys
   const target = event.target;
   if (target.closest?.(
     "input:not([type=checkbox]), select, textarea, [contenteditable]",
@@ -433,7 +437,11 @@ function onKeyDown(event) {
   );
   if (!binding) return;
   event.preventDefault();
-  currentActions()[binding.action]();
+  if (binding.action === "help") {
+    openHelp();
+  } else {
+    currentActions()[binding.action]();
+  }
 }
 
 function currentActions() {

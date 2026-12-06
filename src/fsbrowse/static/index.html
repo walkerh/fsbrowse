@@ -29,8 +29,20 @@
           <option value="dark">Dark</option>
         </select>
       </label>
+      <button type="button" id="help-button" title="Keys (?)" aria-label="Keys">?</button>
     </div>
   </header>
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">Keys</h2>
+    <table>
+      <tbody id="help-keys"></tbody>
+    </table>
+    <p class="help-note">Letter keys for movement are positions on the keyboard, labelled here as on your layout. Keys do nothing while a text box has focus.</p>
+    <p class="help-close-row">
+      <button type="button" id="help-close">Close</button>
+      <span class="help-note">Esc or Q</span>
+    </p>
+  </dialog>
   <main id="main">
     <section id="list-view">
       <table id="listing">
@@ -78,6 +90,7 @@
   <script src="/static/vendor/markdown-it/markdown-it.min.js"></script>
   <script src="/static/viewer.js"></script>
   <script src="/static/columns.js"></script>
+  <script src="/static/help.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

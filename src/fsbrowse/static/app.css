@@ -335,6 +335,65 @@ main.columns-mode {
   color: var(--error);
 }
 
+/* Key help */
+
+#help {
+  max-width: 40rem;
+  max-height: 85vh;
+  padding: 1rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#help::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+#help h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+#help table {
+  border-collapse: collapse;
+}
+
+#help td {
+  padding: 0.2rem 0.75rem 0.2rem 0;
+  vertical-align: top;
+}
+
+#help td.keys {
+  white-space: nowrap;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.2em;
+  padding: 0 0.35em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--header-bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+}
+
+.help-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.help-close-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0;
+}
+
 /* Viewer */
 
 .viewer-bar {

@@ -7,7 +7,8 @@
 - `fsb`: a read-only, loopback-only web file browser (Jupyter-style token
   launch), `server.py`. The server and API are done. The front end in
   `static/` has the list view and routing (`app.js`), the column view with
-  its preview pane (`columns.js`, which hosts the viewer), the source, Markdown,
+  its preview pane (`columns.js`, which hosts the viewer), the key help
+  dialog (`help.js`, built from `KEYMAP`), the source, Markdown,
   table (TSV/CSV, Tabulator loaded on first use), image, and metadata
   viewers (`viewer.js`), a "Page" link that opens
   HTML files in their own sandboxed tab via `/site/`, and preferences in cookies

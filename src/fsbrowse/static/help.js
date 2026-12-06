@@ -1,0 +1,102 @@
+// Key help: a dialog listing the keymap (KEYMAP in app.js), each key shown
+// as labelled on the user's own layout where the browser can tell
+// (navigator.keyboard.getLayoutMap, Chromium only). Esc, Q, or ? closes it.
+
+"use strict";
+
+// Display order and descriptions of the keymap's actions.
+const ACTION_HELP = [
+  ["up", "Move selection up; scroll up in a viewer"],
+  ["down", "Move selection down; scroll down in a viewer"],
+  ["first", "First entry; top of a file"],
+  ["last", "Last entry; end of a file"],
+  ["pageUp", "Page up"],
+  ["pageDown", "Page down"],
+  ["open", "Open folder or file; next column; into the preview"],
+  ["parent", "Go to parent; previous column; back from a viewer"],
+  ["close", "Close viewer; back from the preview"],
+  ["toggleHidden", "Show or hide hidden entries (dot, rule, gitignored)"],
+  ["reload", "Reload from disk"],
+  ["maximize", "Maximize the column view's preview (toggle)"],
+  ["help", "Show this help"],
+];
+
+// Labels for non-character keys, matched by KeyboardEvent.code or .key.
+const KEY_LABELS = {
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  Backspace: "Backspace",
+  Enter: "Enter",
+  NumpadEnter: "Enter (keypad)",
+  Escape: "Esc",
+  Home: "Home",
+  End: "End",
+  PageUp: "PgUp",
+  PageDown: "PgDn",
+};
+
+let layoutMap = null; // KeyboardEvent.code -> character on this layout
+
+// Entry points (called from app.js)
+
+function initHelp() {
+  el["help-button"].addEventListener("click", openHelp);
+  el["help-close"].addEventListener("click", () => el.help.close());
+  // A click on the backdrop lands on the dialog itself.
+  el.help.addEventListener("click", (event) => {
+    if (event.target === el.help) el.help.close();
+  });
+  el.help.addEventListener("keydown", onHelpKey);
+  navigator.keyboard?.getLayoutMap?.().then(
+    (map) => { layoutMap = map; },
+    () => {}, // not allowed here: keep the default labels
+  );
+}
+
+function openHelp() {
+  if (el.help.open) return;
+  el["help-keys"].replaceChildren(...ACTION_HELP.map(makeHelpRow));
+  el.help.showModal();
+}
+
+// Rendering
+
+function makeHelpRow([action, text]) {
+  const tr = document.createElement("tr");
+  const keys = document.createElement("td");
+  keys.className = "keys";
+  for (const binding of KEYMAP.filter((b) => b.action === action)) {
+    const kbd = document.createElement("kbd");
+    kbd.textContent = keyLabel(binding);
+    if (binding.code) kbd.title = "Positional: this key's place on the keyboard";
+    keys.append(kbd, " ");
+  }
+  const what = document.createElement("td");
+  what.textContent = text;
+  tr.append(keys, what);
+  return tr;
+}
+
+// Event handlers
+
+// Esc closes a modal dialog by itself; Q and ? close this one too.
+function onHelpKey(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === "q" || event.key === "Q" || event.key === "?") {
+    event.preventDefault();
+    el.help.close();
+  }
+}
+
+// Helpers
+
+function keyLabel(binding) {
+  if (binding.key) return KEY_LABELS[binding.key] ?? binding.key;
+  const label = KEY_LABELS[binding.code];
+  if (label) return label;
+  const char = layoutMap?.get(binding.code);
+  if (char) return char.toUpperCase();
+  return binding.code.replace(/^(Key|Digit)/, ""); // QWERTY's label
+}
