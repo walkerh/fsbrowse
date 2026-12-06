@@ -5,7 +5,8 @@
 `fsbrowse` is one package with two commands:
 
 - `fsb`: a read-only, loopback-only web file browser (Jupyter-style token
-  launch). Under construction.
+  launch), `server.py`. The server and API are done; the front end in
+  `static/` is a placeholder until milestone 2.
 - `ftree`: a terminal directory tree, migrated from `walkerh/ftree`
   (`tree_cli.py`).
 
@@ -14,6 +15,8 @@ Both commands must share one set of hide/stub rules (`rules.py`), so they
 agree by construction. `scan.py` builds directory entries (from `lstat`,
 never following symlinks) with a `hidden` reason and a `collapsed` (stub)
 flag; `ftree` omits `hidden == "rule"` entries and shows dot-files.
+`lang.py` maps names, extensions, and shebangs to highlight.js ids and
+sniffs binaries; `gitignore.py` asks `git check-ignore` per directory.
 
 When changing the rules, update the tables in `README.md` to match.
 
@@ -23,8 +26,12 @@ The "Security model" and "Untrusted file content" sections of
 `docs/SPEC.md` are requirements, not suggestions. Do not loosen them to
 simplify code: the hostname-only Host check, the per-port cookie name,
 `CSP: sandbox` and `text/plain` for active types on `/api/raw`,
-markdown-it `html: false`, the strict app CSP, and path confinement. Each
-needs a test that fails if the protection is removed.
+markdown-it `html: false`, the strict app CSP, path confinement, refusing
+`/proc`, `/sys`, and `/dev`, opening regular files only, and running git with `core.fsmonitor=false` and no
+inherited `GIT_*` variables (repos under the root are untrusted). Each
+needs a test that fails if the protection is removed; `tests/test_server.py`
+holds them. When adding or changing a protection, check its test by
+temporarily removing the protection and confirming the test fails.
 
 ## Development
 

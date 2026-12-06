@@ -2,10 +2,11 @@
 
 import os
 import stat
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from fsbrowse import rules
+from fsbrowse.gitignore import ignored_names
 
 
 @dataclass(frozen=True)
@@ -14,7 +15,7 @@ class Entry:
 
     path: Path
     st: os.stat_result
-    hidden: str | None  # None, "rule", or "dot"
+    hidden: str | None  # None, "rule", "gitignore", or "dot"
     collapsed: bool  # a stub: shown but not recursed into
     symlink_target: str | None = None
     outside_root: bool = False
@@ -25,11 +26,16 @@ class Entry:
 
     @property
     def type(self) -> str:
-        if stat.S_ISLNK(self.st.st_mode):
+        """ "file" means a regular file; pipes, sockets, and devices are
+        "other" and are never opened."""
+        mode = self.st.st_mode
+        if stat.S_ISLNK(mode):
             return "symlink"
-        if stat.S_ISDIR(self.st.st_mode):
+        if stat.S_ISDIR(mode):
             return "dir"
-        return "file"
+        if stat.S_ISREG(mode):
+            return "file"
+        return "other"
 
     @property
     def size(self) -> int:
@@ -51,27 +57,41 @@ class Entry:
 # Public API
 
 
-def list_dir(path: Path, root: Path | None = None, extra_globs=()) -> list[Entry]:
+def list_dir(
+    path: Path,
+    root: Path | None = None,
+    extra_globs=(),
+    gitignore: bool = False,
+    strict: bool = False,
+) -> list[Entry]:
     """List `path`, sorted case-insensitively by name.
 
     Entries that vanish or cannot be stat'ed are skipped. An unreadable
-    directory yields an empty list. When `root` is given, symlinks are
-    checked for pointing outside it.
+    directory yields an empty list, or with `strict` raises the OSError.
+    When `root` is given, symlinks are checked for pointing outside it.
+    With `gitignore`, entries git ignores get the hidden reason "gitignore".
     """
     try:
         children = sorted(path.iterdir(), key=lambda p: p.name.lower())
     except PermissionError:
+        if strict:
+            raise
         return []
     entries = []
     for child in children:
         entry = make_entry(child, root, extra_globs)
         if entry is not None:
             entries.append(entry)
+    if gitignore:
+        entries = mark_gitignored(path, entries)
     return entries
 
 
 def make_entry(path: Path, root: Path | None = None, extra_globs=()) -> Entry | None:
-    """Build an Entry for `path`, or None if it cannot be stat'ed."""
+    """Build an Entry for `path`, or None if it cannot be stat'ed.
+
+    The hidden reason covers the rules and dot-files, not gitignore.
+    """
     try:
         st = path.lstat()
     except OSError:
@@ -99,6 +119,14 @@ def hidden_reason(path: Path, st: os.stat_result, extra_globs=()) -> str | None:
     if path.name.startswith("."):
         return "dot"
     return None
+
+
+def mark_gitignored(directory: Path, entries: list[Entry]) -> list[Entry]:
+    """Set hidden="gitignore" on entries of `directory` that git ignores.
+    Precedence: rule, gitignore, dot."""
+    candidates = {e.name: e.type == "dir" for e in entries if e.hidden != "rule"}
+    ignored = ignored_names(directory, candidates)
+    return [replace(e, hidden="gitignore") if e.name in ignored else e for e in entries]
 
 
 # Helpers

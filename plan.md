@@ -15,26 +15,31 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 - [x] `[project.scripts]` entry for `ftree`
 - [x] Tests for rules, scan, and ftree output; `--run-integration` conftest
 - [x] Remove the root `ftree` script; fold `docs/ftree.md` into README
-- [ ] Archive `walkerh/ftree` with a README pointing here (after `main`
-      has the port)
+- [x] Archive `walkerh/ftree` with a README pointing here; tag
+      `ftree-final` marks its last standalone commit
 
 ## 1. Server
 
-- [ ] CLI: `fsb [PATH] [--port N] [--no-browser]`, URL and tunnel hint;
+- [x] CLI: `fsb [PATH] [--port N] [--no-browser]`, URL and tunnel hint;
       `[project.scripts]` entry for `fsb`
-- [ ] Token, cookie swap (`fsb_PORT`), redirect stripping the token
-- [ ] Host check (hostname only), 405 for non-GET/HEAD
-- [ ] Security headers and app CSP
-- [ ] `/api/list` with `hidden` reasons, `.gitignore` via `git check-ignore`
-- [ ] `lang.py`: shebang and extension detection, with unit tests
-- [ ] `/api/raw` with `max_bytes`, binary sniffing, untrusted-content rules
-- [ ] Path confinement and symlink handling
-- [ ] Tests for each of the above
+- [x] Token, cookie swap (`fsb_PORT`), redirect stripping the token
+- [x] Host check (hostname only), 405 for non-GET/HEAD
+- [x] Security headers and app CSP
+- [x] `/api/list` with `hidden` reasons, `.gitignore` via `git check-ignore`
+- [x] `lang.py`: shebang and extension detection, with unit tests
+- [x] `/api/raw` with `max_bytes`, untrusted-content rules; `/api/stat`
+      with binary sniffing
+- [x] Path confinement and symlink handling
+- [x] Tests for each of the above; every protection mutation-checked
+- [x] Placeholder page so the token flow can be tried by hand
 
 ## 2. List view
 
-- [ ] SPA shell, theme (light/dark/system), breadcrumbs, `#/path` routing
-- [ ] List view, natural sort, folders first, show-hidden toggle
+- [ ] SPA shell, theme (light/dark/system), breadcrumbs, `#/path` routing;
+      encode each path segment with `encodeURIComponent` in hashes and API
+      URLs, so names containing `%`, `#`, or `?` round-trip
+- [ ] List view, natural sort, folders first, show-hidden toggle, count of
+      hidden entries (a gitignored directory may show nothing otherwise)
 - [ ] Keyboard navigation (positional and mnemonic bindings), `r` reload
 
 ## 3. Source and Markdown viewers
