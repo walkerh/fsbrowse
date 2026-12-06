@@ -6,13 +6,16 @@
 
 - `fsb`: a read-only, loopback-only web file browser (Jupyter-style token
   launch). Under construction.
-- `ftree`: a terminal directory tree, migrated from `walkerh/ftree`. Until
-  milestone 0 finishes, it still lives at the repo root as a standalone
-  `uv run` script.
+- `ftree`: a terminal directory tree, migrated from `walkerh/ftree`
+  (`tree_cli.py`).
 
 The design is in `docs/SPEC.md`; the milestone checklist is `plan.md`.
 Both commands must share one set of hide/stub rules (`rules.py`), so they
-agree by construction.
+agree by construction. `scan.py` builds directory entries (from `lstat`,
+never following symlinks) with a `hidden` reason and a `collapsed` (stub)
+flag; `ftree` omits `hidden == "rule"` entries and shows dot-files.
+
+When changing the rules, update the tables in `README.md` to match.
 
 ## Security rules are deliberate
 

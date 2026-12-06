@@ -7,19 +7,21 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
 - [x] Seed repo from `walkerh/ftree` history
 - [x] Scaffold: README, LICENSE, pyproject, pre-commit, gitlint, CLAUDE.md
-- [ ] `rules.py`: hide and stub rules from ftree, plus `node_modules` stub
-- [ ] `scan.py`: directory listing entries (stat, hidden reason, collapsed,
+- [x] `rules.py`: hide and stub rules from ftree, plus `node_modules` stub
+- [x] `scan.py`: directory listing entries (stat, hidden reason, collapsed,
       symlink target and `outside_root`, exec bit)
-- [ ] `tree_cli.py`: `ftree` entry point with unchanged behaviour (stdin
+- [x] `tree_cli.py`: `ftree` entry point with unchanged behaviour (stdin
       mode, pager, `-I`, `-u`, `-d`, `-w`, `-n`)
-- [ ] `[project.scripts]` entries for `ftree` (and `fsb` stub)
-- [ ] Tests for rules, scan, and ftree output; `--run-integration` conftest
-- [ ] Remove the root `ftree` script; fold `docs/ftree.md` into README
-- [ ] Archive `walkerh/ftree` with a README pointing here
+- [x] `[project.scripts]` entry for `ftree`
+- [x] Tests for rules, scan, and ftree output; `--run-integration` conftest
+- [x] Remove the root `ftree` script; fold `docs/ftree.md` into README
+- [ ] Archive `walkerh/ftree` with a README pointing here (after `main`
+      has the port)
 
 ## 1. Server
 
-- [ ] CLI: `fsb [PATH] [--port N] [--no-browser]`, URL and tunnel hint
+- [ ] CLI: `fsb [PATH] [--port N] [--no-browser]`, URL and tunnel hint;
+      `[project.scripts]` entry for `fsb`
 - [ ] Token, cookie swap (`fsb_PORT`), redirect stripping the token
 - [ ] Host check (hostname only), 405 for non-GET/HEAD
 - [ ] Security headers and app CSP
