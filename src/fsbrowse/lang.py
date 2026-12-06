@@ -135,6 +135,11 @@ def is_binary(path: Path) -> bool:
             chunk = f.read(SNIFF_BYTES)
     except OSError:
         return False
+    return looks_binary(chunk)
+
+
+def looks_binary(chunk: bytes) -> bool:
+    """A NUL byte, or over 30% control bytes, in the start of a file."""
     if not chunk:
         return False
     if b"\0" in chunk:

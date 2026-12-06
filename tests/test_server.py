@@ -499,9 +499,23 @@ def test_images_keep_their_type(srv):
     assert headers["Content-Type"] == "image/png"
 
 
-def test_unknown_type_is_octet_stream(srv):
+def test_unknown_binary_is_octet_stream(srv):
     _, headers, _ = request(srv, "/api/raw?path=blob.bin")
     assert headers["Content-Type"] == "application/octet-stream"
+
+
+@pytest.mark.parametrize("name", ["LICENSE", "pyproject.toml", "uv.lock", "x.json"])
+def test_text_of_unknown_or_non_text_type_is_plain_text(srv, root, name):
+    """Browsers download application/octet-stream instead of showing it."""
+    (root / name).write_text("MIT License\n" + "<script>alert(1)</script>\n")
+    _, headers, _ = request(srv, f"/api/raw?path={name}")
+    assert headers["Content-Type"] == "text/plain; charset=utf-8"
+
+
+def test_raw_body_is_whole_after_sniffing(srv, root):
+    data = "x" * 10000 + "\n"
+    (root / "NOTES").write_text(data)
+    assert request(srv, "/api/raw?path=NOTES")[2] == data.encode()
 
 
 def test_download_is_attachment_and_uncapped(srv):

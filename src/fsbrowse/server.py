@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urlsplit, urlunsplit
 
-from fsbrowse.lang import detect, is_binary
+from fsbrowse.lang import SNIFF_BYTES, detect, is_binary, looks_binary
 from fsbrowse.scan import Entry, list_dir, make_entry, mark_gitignored
 
 BIND_HOST = "127.0.0.1"
@@ -303,9 +303,11 @@ class Handler(BaseHTTPRequestHandler):
         with f:
             size = os.fstat(f.fileno()).st_size
             length = size if cap == 0 else min(size, cap)
+            head = f.read(SNIFF_BYTES)
+            f.seek(0)
             self.csp = RAW_CSP
             self.send_response(200)
-            self.send_header("Content-Type", raw_content_type(path))
+            self.send_header("Content-Type", raw_content_type(path, head))
             self.send_header("Content-Length", str(length))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Fsb-Size", str(size))
@@ -456,11 +458,15 @@ def parse_max_bytes(query: dict) -> int:
     return value
 
 
-def raw_content_type(path: Path) -> str:
+def raw_content_type(path: Path, head: bytes) -> str:
+    """Images keep their type; other text, by name or by content (LICENSE,
+    .toml, .lock), is plain text; the remaining binaries keep theirs."""
     ctype = guess_type(path)
     if ctype in ACTIVE_TYPES or ctype.startswith("text/"):
         return "text/plain; charset=utf-8"
-    return ctype
+    if ctype.startswith("image/") or looks_binary(head):
+        return ctype
+    return "text/plain; charset=utf-8"
 
 
 def guess_type(path: Path) -> str:

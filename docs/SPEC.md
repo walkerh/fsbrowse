@@ -158,8 +158,11 @@ nothing visible; the view says how many entries are hidden.
 - Binary detection (`/api/stat`): a NUL byte, or over 30% control bytes, in
   the first 8 KiB; binaries get a metadata panel instead of a viewer.
 - `/api/raw` serves images with their own type (shown via `<img>`), every
-  `text/*` and active type as `text/plain; charset=utf-8`, and anything
-  unknown as `application/octet-stream`.
+  `text/*` and active type as `text/plain; charset=utf-8`, and any other
+  file that does not sniff as binary (`LICENSE`, `.toml`, `.lock`, `.json`)
+  as plain text too, since browsers download rather than show
+  `application/octet-stream`. Remaining binaries keep their guessed type,
+  or `application/octet-stream` if unknown.
 - Vendor all front-end libraries locally so it works offline and the CSP can
   stay strict (no CDNs).
 
