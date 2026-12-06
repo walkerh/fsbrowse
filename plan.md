@@ -3,6 +3,16 @@
 Milestones from [docs/SPEC.md](docs/SPEC.md). Delete this file when all
 milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
+## To discuss
+
+- [ ] Type column in the list view (and later the column and tree views).
+      What should it show? Candidates: Finder-style kinds ("Folder",
+      "Python", "Markdown", "PNG image", "Symlink"); the raw `lang` id or
+      extension; or a short tag adding "exec" or "→ dir". All the data is
+      already in each entry (`type`, `target_type`, `lang`, `ext`, `exec`,
+      `binary` via stat), so it is front-end only. Also: sortable, and how
+      it interacts with folders-first.
+
 ## 0. Port ftree into the package
 
 - [x] Seed repo from `walkerh/ftree` history
