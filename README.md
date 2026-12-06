@@ -21,9 +21,9 @@ uv tool install git+https://github.com/walkerh/fsbrowse
 
 ## fsb
 
-**Under construction:** the list view works; file viewers, column and tree
-views, and the filter are still to come. Opening a file shows its raw text
-in a new tab.
+**Under construction:** the list view and the source, Markdown, and image
+viewers work; the TSV table, column and tree views, and the filter are
+still to come.
 
 ```bash
 fsb                  # serve the current directory and open a browser tab
@@ -57,6 +57,11 @@ layout (`,` `A` `O` `E` on Dvorak). `.` and `r` are the characters typed.
 | `r` | Reload the listing from disk |
 
 Click a column heading to sort by it; folders always come first.
+
+In a file viewer, W/S, the arrows, and PgUp/PgDn scroll; A, ←, Backspace,
+or Esc goes back to the listing; `r` reloads the file. Files over 2 MiB
+show their first 2 MiB with a "Load all" button. Markdown renders without
+raw HTML and never loads remote images.
 
 ## ftree
 

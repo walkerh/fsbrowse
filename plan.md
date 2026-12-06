@@ -44,10 +44,10 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
 ## 3. Source and Markdown viewers
 
-- [ ] Vendor script with pinned versions and checksums
-- [ ] highlight.js viewer: line numbers, soft-wrap toggle
-- [ ] markdown-it viewer: GFM, `html: false`, link rules, source toggle
-- [ ] Truncation notice and load-all; images; metadata panel
+- [x] Vendor script with pinned versions and checksums
+- [x] highlight.js viewer: line numbers, soft-wrap toggle
+- [x] markdown-it viewer: GFM, `html: false`, link rules, source toggle
+- [x] Truncation notice and load-all; images; metadata panel
 
 ## 4. TSV table viewer
 

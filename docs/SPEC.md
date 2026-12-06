@@ -227,7 +227,8 @@ starts with `#!`, detect the language from the interpreter:
 - **Markdown**: rendered with markdown-it, GitHub-flavored (tables, task lists,
   fenced code with highlighting). Toggle between rendered and source.
   Relative links and images resolve within the root; links to other files open
-  in the browser's viewer.
+  in the browser's viewer. Remote images are not loaded (the app CSP allows
+  only `'self'`, so no tracking pixels); they become links instead.
 - **TSV (and CSV)**: interactive table built on Tabulator, with column sort
   and per-column filter plus a global filter. Header row detected.
 - **Images**: displayed inline.
@@ -276,12 +277,15 @@ records which:
   is enough; a small framework like Starlette is fine if preferred.
 - Front end: plain JS and CSS, no build step. Vendored highlight.js,
   markdown-it, Tabulator: pinned release files committed under `static/vendor/`
-  with their licenses, fetched by a small update script that checks
-  checksums. Nothing is downloaded at install or run time.
+  with their licenses, fetched by `scripts/vendor.py`, which pins each npm
+  tarball by its registry integrity hash and records `SHA256SUMS` that the
+  tests check. Nothing is downloaded at install or run time.
 - Theme: light, dark, or system (default), chosen in the UI and remembered in
-  an `fsb_theme` cookie. Not `localStorage`: that is per origin, and each
-  launch's new port is a new origin, while cookies ignore the port. CSS
-  custom properties, with matching highlight.js themes.
+  an `fsb_pref_theme` cookie (other preferences use the same prefix). Not
+  `localStorage`: that is per origin, and each launch's new port is a new
+  origin, while cookies ignore the port. CSS custom properties with
+  `light-dark()`; the highlight.js token colours are defined the same way in
+  `app.css` rather than as separate vendored theme files.
 - Tests: pytest for the server (token flow, cookie swap, Host check, path
   escape attempts, 405s). Front-end tests (Playwright smoke tests) are
   deferred; add them once the views stabilize.

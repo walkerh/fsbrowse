@@ -1,4 +1,5 @@
 // fsb single-page app: list view, breadcrumbs, #/path routing, keyboard.
+// The file viewers are in viewer.js.
 //
 // File names are untrusted: they are inserted with textContent only.
 
@@ -23,11 +24,12 @@ const KEYMAP = [
   { code: "End", action: "last" },
   { code: "PageUp", action: "pageUp" },
   { code: "PageDown", action: "pageDown" },
+  { code: "Escape", action: "close" },
   { key: ".", action: "toggleHidden" },
   { key: "r", action: "reload" },
 ];
 
-const ACTIONS = {
+const LIST_ACTIONS = {
   up: () => moveSelection(-1),
   down: () => moveSelection(1),
   first: () => selectIndex(0),
@@ -36,9 +38,27 @@ const ACTIONS = {
   pageDown: () => moveSelection(pageSize()),
   parent: goParent,
   open: () => openEntry(state.visible[state.selected]),
+  close: () => {}, // clears the filter, once there is one
   toggleHidden: () => setShowHidden(!state.showHidden),
-  reload: () => load(state.path, selectedName()),
+  reload: () => route(),
 };
+
+// Inside a viewer, movement keys scroll; A, Esc, and Backspace go back.
+const VIEWER_ACTIONS = {
+  up: () => el.main.scrollBy({ top: -SCROLL_STEP }),
+  down: () => el.main.scrollBy({ top: SCROLL_STEP }),
+  first: () => el.main.scrollTo({ top: 0 }),
+  last: () => el.main.scrollTo({ top: el.main.scrollHeight }),
+  pageUp: () => el.main.scrollBy({ top: -0.85 * el.main.clientHeight }),
+  pageDown: () => el.main.scrollBy({ top: 0.85 * el.main.clientHeight }),
+  parent: goParent,
+  open: () => {},
+  close: goParent,
+  toggleHidden: () => setShowHidden(!state.showHidden),
+  reload: () => route({ keepView: true }),
+};
+
+const SCROLL_STEP = 40; // pixels
 
 const HIDDEN_LABELS = {
   rule: "hidden by rule",
@@ -52,7 +72,9 @@ const collator = new Intl.Collator(undefined, {
 });
 
 const state = {
-  path: [], // segments of the current directory, decoded
+  path: [], // segments of the current directory or file, decoded
+  mode: "list", // list or file
+  listPath: null, // key of the directory in entries, or null
   entries: [], // everything /api/list returned
   visible: [], // entries shown, in display order
   selected: 0, // index into visible
@@ -69,10 +91,14 @@ main();
 // Entry point
 
 function main() {
-  for (const id of ["crumbs", "show-hidden", "theme", "listing", "status"]) {
+  for (const id of [
+    "crumbs", "show-hidden", "theme", "main", "list-view", "listing", "status",
+    "viewer",
+  ]) {
     el[id] = document.getElementById(id);
   }
   el.tbody = el.listing.tBodies[0];
+  initViewer();
   initTheme();
   initShowHidden();
   for (const th of el.listing.tHead.rows[0].cells) {
@@ -81,19 +107,48 @@ function main() {
   el.tbody.addEventListener("click", onRowClick);
   el.tbody.addEventListener("dblclick", onRowDoubleClick);
   document.addEventListener("keydown", onKeyDown);
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => route());
   route();
 }
 
 // Routing
 
-function route() {
+// Show whatever the hash names: a directory listing or a file viewer.
+async function route({ keepView = false } = {}) {
   const path = parseHash(location.hash);
   const from = state.path;
-  // Coming back up from a child: select the directory we left.
+  // Coming back up from a child: select the entry we left.
   const isParent =
     from.length === path.length + 1 && path.every((s, i) => s === from[i]);
-  load(path, isParent ? from[from.length - 1] : undefined);
+  if (state.mode === "list" && state.listPath !== null) {
+    state.lastSelected.set(state.listPath, selectedName());
+  }
+  const seq = ++state.loadSeq;
+  const isCurrent = () => seq === state.loadSeq;
+  const scroll = el.main.scrollTop;
+  state.path = path;
+  renderCrumbs();
+  document.title = "fsb: /" + path.join("/");
+  try {
+    const entry = await getJson(apiUrl("stat", path));
+    if (!isCurrent()) return;
+    if (isDir(entry)) {
+      const data = await getJson(apiUrl("list", path));
+      if (!isCurrent()) return;
+      setMode("list");
+      state.entries = data.entries;
+      state.listPath = dirKey(path);
+      renderListing(isParent ? from[from.length - 1] : state.lastSelected.get(dirKey(path)));
+    } else {
+      await showFile(entry, path, isCurrent, { keepMode: keepView });
+      if (!isCurrent()) return;
+      setMode("file");
+      el.main.scrollTop = keepView ? scroll : 0;
+    }
+  } catch (err) {
+    if (!isCurrent()) return;
+    showError(path, err);
+  }
 }
 
 function navigate(path) {
@@ -110,42 +165,24 @@ function goParent() {
 }
 
 function openEntry(entry) {
-  if (!entry) return;
-  if (isDir(entry)) {
-    navigate([...state.path, entry.name]);
-  } else if (isOpenableFile(entry)) {
-    window.open(rawUrl(entry), "_blank", "noopener");
-  }
+  if (entry && !entry.blocked) navigate([...state.path, entry.name]);
 }
 
-// Loading and rendering
+// Rendering
 
-async function load(path, selectName) {
-  const seq = ++state.loadSeq;
-  if (state.path.length || state.entries.length) {
-    state.lastSelected.set(dirKey(state.path), selectedName());
-  }
-  state.path = path;
-  renderCrumbs();
-  document.title = "fsb: /" + path.join("/");
-  let data;
-  try {
-    const resp = await fetch("/api/list?path=" + encodeURIComponent(dirKey(path)));
-    if (!resp.ok) {
-      throw new Error(`${resp.status}: ${(await resp.text()).trim()}`);
-    }
-    data = await resp.json();
-  } catch (err) {
-    if (seq !== state.loadSeq) return;
-    state.entries = [];
-    renderListing();
-    el.status.textContent = "Cannot list this directory (" + err.message + ")";
-    el.status.classList.add("error");
-    return;
-  }
-  if (seq !== state.loadSeq) return;
-  state.entries = data.entries;
-  renderListing(selectName ?? state.lastSelected.get(dirKey(path)));
+function setMode(mode) {
+  state.mode = mode;
+  el["list-view"].hidden = mode !== "list";
+  el.viewer.hidden = mode !== "file";
+}
+
+function showError(path, err) {
+  setMode("list");
+  state.entries = [];
+  state.listPath = null;
+  renderListing();
+  el.status.textContent = `Cannot open /${path.join("/")} (${err.message})`;
+  el.status.classList.add("error");
 }
 
 function renderListing(selectName) {
@@ -197,16 +234,11 @@ function nameCell(entry) {
   td.className = "name";
   const label = entry.name + (isDir(entry) ? "/" : "");
   let link;
-  if (isDir(entry)) {
+  if (entry.blocked) {
+    link = document.createElement("span");
+  } else {
     link = document.createElement("a");
     link.href = hashFor([...state.path, entry.name]);
-  } else if (isOpenableFile(entry)) {
-    link = document.createElement("a");
-    link.href = rawUrl(entry);
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-  } else {
-    link = document.createElement("span");
   }
   link.textContent = label;
   td.append(link);
@@ -293,18 +325,22 @@ function selectedName() {
 
 function pageSize() {
   const row = el.tbody.rows[0];
-  const pane = el.listing.parentElement;
   if (!row) return 1;
-  return Math.max(1, Math.floor(pane.clientHeight / row.offsetHeight) - 2);
+  return Math.max(1, Math.floor(el.main.clientHeight / row.offsetHeight) - 2);
 }
 
 // Event handlers
 
 function onKeyDown(event) {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.target.closest?.(
+  const target = event.target;
+  if (target.closest?.(
     "input:not([type=checkbox]), select, textarea, [contenteditable]",
   )) {
+    return;
+  }
+  // Let Enter and Space press a focused button or follow a focused link.
+  if ((event.key === "Enter" || event.key === " ") && target.closest?.("button, a")) {
     return;
   }
   const binding = KEYMAP.find(
@@ -312,7 +348,8 @@ function onKeyDown(event) {
   );
   if (!binding) return;
   event.preventDefault();
-  ACTIONS[binding.action]();
+  const actions = state.mode === "file" ? VIEWER_ACTIONS : LIST_ACTIONS;
+  actions[binding.action]();
 }
 
 function onRowClick(event) {
@@ -332,7 +369,7 @@ function initTheme() {
   el.theme.value = document.documentElement.dataset.theme;
   el.theme.addEventListener("change", () => {
     document.documentElement.dataset.theme = el.theme.value;
-    saveTheme(el.theme.value); // from theme.js
+    writePref("theme", el.theme.value); // from prefs.js
   });
 }
 
@@ -402,8 +439,20 @@ function hashFor(path) {
   return "#/" + path.map(encodeURIComponent).join("/");
 }
 
-function rawUrl(entry) {
-  return "/api/raw?path=" + encodeURIComponent(dirKey([...state.path, entry.name]));
+function apiUrl(endpoint, path) {
+  return `/api/${endpoint}?path=` + encodeURIComponent(dirKey(path));
+}
+
+function rawUrlFor(path) {
+  return apiUrl("raw", path);
+}
+
+async function getJson(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) {
+    throw new Error(`${resp.status}: ${(await resp.text()).trim()}`);
+  }
+  return resp.json();
 }
 
 function dirKey(path) {

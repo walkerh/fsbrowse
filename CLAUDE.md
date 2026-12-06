@@ -6,8 +6,10 @@
 
 - `fsb`: a read-only, loopback-only web file browser (Jupyter-style token
   launch), `server.py`. The server and API are done. The front end in
-  `static/` (`app.js`, plus `theme.js`, which sets the theme before first
-  paint) has the list view; the viewers and other views are still to come.
+  `static/` has the list view and routing (`app.js`), the source, Markdown,
+  image, and metadata viewers (`viewer.js`), and preferences in cookies
+  (`prefs.js`, which also sets the theme before first paint). The TSV
+  viewer and the column and tree views are still to come.
 - `ftree`: a terminal directory tree, migrated from `walkerh/ftree`
   (`tree_cli.py`).
 
@@ -53,5 +55,8 @@ it.
 - Top-down function ordering: entry points first, helpers later.
 - Front end: plain JS and CSS, no build step. Third-party libraries are
   vendored under `src/fsbrowse/static/vendor/` at pinned versions with
-  their licenses; nothing is fetched at install or run time.
+  their licenses; nothing is fetched at install or run time. Change them
+  only through `scripts/vendor.py` (see its docstring to bump a version);
+  `tests/test_vendor.py` checks the files against `SHA256SUMS`, and
+  pre-commit leaves that directory alone.
 - macOS and Linux only.

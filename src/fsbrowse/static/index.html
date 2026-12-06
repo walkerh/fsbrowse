@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>fsb</title>
   <link rel="stylesheet" href="/static/app.css">
-  <script src="/static/theme.js"></script>
+  <script src="/static/prefs.js"></script>
 </head>
 <body>
   <header>
@@ -24,19 +24,41 @@
       </label>
     </div>
   </header>
-  <main>
-    <table id="listing">
-      <thead>
-        <tr>
-          <th data-key="name" class="name">Name</th>
-          <th data-key="size" class="size">Size</th>
-          <th data-key="mtime" class="mtime">Modified</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-    <p id="status" role="status"></p>
+  <main id="main">
+    <section id="list-view">
+      <table id="listing">
+        <thead>
+          <tr>
+            <th data-key="name" class="name">Name</th>
+            <th data-key="size" class="size">Size</th>
+            <th data-key="mtime" class="mtime">Modified</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p id="status" role="status"></p>
+    </section>
+    <section id="viewer" hidden>
+      <div class="viewer-bar">
+        <span id="viewer-info"></span>
+        <span class="spacer"></span>
+        <button type="button" id="toggle-wrap" aria-pressed="false">Wrap</button>
+        <button type="button" id="toggle-source" aria-pressed="false">Source</button>
+        <a id="open-raw" target="_blank" rel="noopener noreferrer">Raw</a>
+        <a id="download">Download</a>
+      </div>
+      <p id="notice" hidden>
+        <span id="notice-text"></span>
+        <button type="button" id="load-all">Load all</button>
+      </p>
+      <div id="viewer-body"></div>
+    </section>
   </main>
+  <script src="/static/vendor/highlight.js/highlight.min.js"></script>
+  <script src="/static/vendor/highlight.js/languages/awk.min.js"></script>
+  <script src="/static/vendor/highlight.js/languages/dockerfile.min.js"></script>
+  <script src="/static/vendor/markdown-it/markdown-it.min.js"></script>
+  <script src="/static/viewer.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
