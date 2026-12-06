@@ -279,7 +279,9 @@ records which:
   with their licenses, fetched by a small update script that checks
   checksums. Nothing is downloaded at install or run time.
 - Theme: light, dark, or system (default), chosen in the UI and remembered in
-  `localStorage`. CSS custom properties, with matching highlight.js themes.
+  an `fsb_theme` cookie. Not `localStorage`: that is per origin, and each
+  launch's new port is a new origin, while cookies ignore the port. CSS
+  custom properties, with matching highlight.js themes.
 - Tests: pytest for the server (token flow, cookie swap, Host check, path
   escape attempts, 405s). Front-end tests (Playwright smoke tests) are
   deferred; add them once the views stabilize.

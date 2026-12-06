@@ -332,11 +332,7 @@ function initTheme() {
   el.theme.value = document.documentElement.dataset.theme;
   el.theme.addEventListener("change", () => {
     document.documentElement.dataset.theme = el.theme.value;
-    try {
-      localStorage.setItem("fsb-theme", el.theme.value);
-    } catch {
-      // Storage unavailable: the choice lasts for this page only.
-    }
+    saveTheme(el.theme.value); // from theme.js
   });
 }
 
