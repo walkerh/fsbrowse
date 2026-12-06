@@ -66,6 +66,33 @@ const HIDDEN_LABELS = {
   dot: "dot-file",
 };
 
+// Type column labels for highlight.js ids from lang.py. Ids not listed
+// fall back to the extension; "xml" and "ini" are left out on purpose,
+// since they stand for .html, .svg, .toml, and .cfg too.
+const LANG_KINDS = {
+  awk: "Awk",
+  bash: "Shell",
+  c: "C",
+  cpp: "C++",
+  css: "CSS",
+  diff: "Diff",
+  dockerfile: "Dockerfile",
+  go: "Go",
+  java: "Java",
+  javascript: "JavaScript",
+  json: "JSON",
+  makefile: "Makefile",
+  markdown: "Markdown",
+  perl: "Perl",
+  python: "Python",
+  r: "R",
+  ruby: "Ruby",
+  rust: "Rust",
+  sql: "SQL",
+  typescript: "TypeScript",
+  yaml: "YAML",
+};
+
 const collator = new Intl.Collator(undefined, {
   numeric: true,
   sensitivity: "base",
@@ -225,7 +252,7 @@ function makeRow(entry, index) {
   if (entry.collapsed) tr.classList.add("stub");
   if (entry.blocked) tr.classList.add("blocked");
   if (entry.exec) tr.classList.add("exec");
-  tr.append(nameCell(entry), sizeCell(entry), mtimeCell(entry));
+  tr.append(nameCell(entry), kindCell(entry), sizeCell(entry), mtimeCell(entry));
   return tr;
 }
 
@@ -248,6 +275,13 @@ function nameCell(entry) {
     target.textContent = " → " + (entry.target ?? "?");
     td.append(target);
   }
+  return td;
+}
+
+function kindCell(entry) {
+  const td = document.createElement("td");
+  td.className = "kind";
+  td.textContent = kindOf(entry);
   return td;
 }
 
@@ -415,8 +449,20 @@ function sortEntries(entries) {
     let cmp = 0;
     if (key === "size" && !isDir(a)) cmp = a.size - b.size;
     if (key === "mtime") cmp = a.mtime - b.mtime;
+    if (key === "kind") cmp = collator.compare(kindOf(a), kindOf(b));
     return dir * (cmp || collator.compare(a.name, b.name));
   });
+}
+
+// Type column: a short kind. A symlink shows its target's kind (the name
+// cell already shows the arrow); lang comes from the target too.
+function kindOf(entry) {
+  if (isDir(entry)) return "Folder";
+  if (entry.type === "other") return "Other";
+  if (entry.type === "symlink" && entry.target_type !== "file") return "Link";
+  if (LANG_KINDS[entry.lang]) return LANG_KINDS[entry.lang];
+  if (entry.ext) return entry.ext.slice(1).toUpperCase();
+  return "File";
 }
 
 // Paths and URLs

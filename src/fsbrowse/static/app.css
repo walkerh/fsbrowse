@@ -158,6 +158,10 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
+#listing td.kind {
+  color: var(--muted);
+}
+
 #listing .size,
 #listing .mtime {
   text-align: right;

@@ -41,11 +41,12 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 - [x] List view, natural sort, folders first, show-hidden toggle, count of
       hidden entries (a gitignored directory may show nothing otherwise)
 - [x] Keyboard navigation (positional and mnemonic bindings), `r` reload
-- [ ] Type column: Name | Type | Size | Modified, front-end only (every
+- [x] Type column: Name | Type | Size | Modified, front-end only (every
       field needed is already in the entry). Short kinds: "Folder" for
       directories; for files a label map over `lang` ("Python", "Shell",
-      "Markdown", "TSV", "JSON", ...), else the uppercased extension
-      ("PDF", "PNG", "GZ"), else "File". Kind only, no trait suffixes:
+      "Markdown", "JSON", ...), else the uppercased extension ("TSV",
+      "PDF", "TOML"), else "File". The `xml` and `ini` ids defer to the
+      extension, since they also cover `.html`, `.svg`, `.toml`. Kind only, no trait suffixes:
       executable and stub keep their row styles, and a symlink shows its
       target's kind (Name already shows `→ target`); a broken or blocked
       link is "Link", and a pipe, socket, or device is "Other". Not
