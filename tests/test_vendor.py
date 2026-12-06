@@ -22,7 +22,10 @@ def test_vendored_files_match_sums(vendor):
 
 def test_every_package_has_a_license(vendor):
     for pkg in vendor.PACKAGES:
-        assert (vendor.VENDOR_DIR / pkg["name"] / "LICENSE").is_file()
+        pkg_dir = vendor.VENDOR_DIR / pkg["name"]
+        assert (pkg_dir / "LICENSE").is_file()
+        for bundled in pkg.get("bundles", []):
+            assert (pkg_dir / "licenses" / bundled["name"] / "LICENSE").is_file()
 
 
 def test_check_reports_changed_missing_and_extra_files(vendor, tmp_path):

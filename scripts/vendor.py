@@ -13,6 +13,11 @@ file; `--check` (and the test suite) verify the tree against it offline.
 To bump a package, change its version and tarball URL, copy the new
 `dist.integrity` from https://registry.npmjs.org/PACKAGE/VERSION, run this
 script, and commit the result. Nothing is fetched at install or run time.
+
+A minified bundle that compiles in its dependencies drops their notices,
+so list those dependencies under `bundles`: only their license files are
+extracted, into PACKAGE/licenses/. On a bump, recheck the bundle's
+`dependencies` in its package.json against that list.
 """
 
 import argparse
@@ -52,11 +57,58 @@ PACKAGES = [
         "integrity": "sha512-+Az7Ojz3iRGu8KYMvJ6xVhvrxP3eE+vEtJX75Ow88XBpcQNV/0lGX5Zy"
         "nIIBftREo4DC2jsveAMDaeltmm8QvQ==",
         "files": {
-            # UMD bundle; includes linkify-it, mdurl, uc.micro, entities,
-            # and punycode.js.
             "package/dist/browser/markdown-it.umd.min.js": "markdown-it.min.js",
             "package/LICENSE": "LICENSE",
         },
+        # The UMD bundle compiles in these runtime dependencies, so their
+        # notices ship too. The bundle does not record their versions; these
+        # are the newest that satisfy markdown-it's ranges. Its sixth
+        # dependency, argparse, is used only by its CLI and is not bundled.
+        "bundles": [
+            {
+                "name": "entities",
+                "version": "8.1.0",
+                "tarball": "https://registry.npmjs.org/entities/-/entities-8.1.0.tgz",
+                "integrity": "sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZN"
+                "h4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==",
+                "files": {"package/LICENSE": "LICENSE"},
+            },
+            {
+                "name": "linkify-it",
+                "version": "6.1.0",
+                "tarball": "https://registry.npmjs.org/linkify-it/-/"
+                "linkify-it-6.1.0.tgz",
+                "integrity": "sha512-wJ/TwpSDTLepCrQoYWYIExIKg5Zchex2Nn5yk2mFnB+6Ptdk"
+                "HtyLx742md9csRjjOnGkKIS/RrbY7l8D6gT9Vw==",
+                "files": {"package/LICENSE": "LICENSE"},
+            },
+            {
+                "name": "mdurl",
+                "version": "2.1.0",
+                "tarball": "https://registry.npmjs.org/mdurl/-/mdurl-2.1.0.tgz",
+                "integrity": "sha512-1+HBaOx0zi/dQWht8rNv9MYf9qqpqL/kxI0hXImU6Y547zM6"
+                "Sni8BQibt7ifgMcYtQg41ao3Ivd6cnSM86inpg==",
+                # Also carries Joyent's notice for code adapted from Node.
+                "files": {"package/LICENSE": "LICENSE"},
+            },
+            {
+                "name": "punycode.js",
+                "version": "2.3.1",
+                "tarball": "https://registry.npmjs.org/punycode.js/-/"
+                "punycode.js-2.3.1.tgz",
+                "integrity": "sha512-uxFIHU0YlHYhDQtV4R9J6a52SLx28BCjT+4ieh7IGbgwVJWO"
+                "+km431c4yRlREUAsAmt/uMjQUyQHNEPf0M39CA==",
+                "files": {"package/LICENSE-MIT.txt": "LICENSE"},
+            },
+            {
+                "name": "uc.micro",
+                "version": "3.0.0",
+                "tarball": "https://registry.npmjs.org/uc.micro/-/uc.micro-3.0.0.tgz",
+                "integrity": "sha512-U3PppEkleoTnIfi8BozMx3yju3qc/L6SwqWo2Sw+54PX+PX0"
+                "q9I+r1Um5HCmqD7n9VDX5/v3vQH/AjA6deDdtw==",
+                "files": {"package/LICENSE.txt": "LICENSE"},
+            },
+        ],
     },
 ]
 
@@ -88,23 +140,35 @@ def parse_args(argv=None):
 
 
 def fetch_all(vendor_dir: Path):
-    """Download every package, verify it, and rewrite vendor_dir."""
+    """Download every package, verify it, and rewrite vendor_dir.
+
+    A package's files go under NAME/; the notices of packages it bundles
+    go under NAME/licenses/BUNDLED/.
+    """
     contents = {}
     for pkg in PACKAGES:
-        print(f"fetching {pkg['name']} {pkg['version']}")
-        data = download(pkg["tarball"])
-        verify_integrity(data, pkg["integrity"], pkg["name"])
-        contents[pkg["name"]] = extract(data, pkg["files"], pkg["name"])
+        contents.update(fetch_package(pkg, Path(pkg["name"])))
+        for bundled in pkg.get("bundles", []):
+            dest_dir = Path(pkg["name"], "licenses", bundled["name"])
+            contents.update(fetch_package(bundled, dest_dir))
     if vendor_dir.exists():
         shutil.rmtree(vendor_dir)
-    for name, files in contents.items():
-        for rel, body in files.items():
-            dest = vendor_dir / name / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(body)
+    for rel, body in contents.items():
+        dest = vendor_dir / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(body)
     write_sums(vendor_dir)
     write_readme(vendor_dir)
     print(f"wrote {vendor_dir}")
+
+
+def fetch_package(pkg: dict, dest_dir: Path) -> dict:
+    """Return {path under vendor_dir: bytes} for one verified package."""
+    print(f"fetching {pkg['name']} {pkg['version']}")
+    data = download(pkg["tarball"])
+    verify_integrity(data, pkg["integrity"], pkg["name"])
+    files = extract(data, pkg["files"], pkg["name"])
+    return {dest_dir / rel: body for rel, body in files.items()}
 
 
 def download(url: str) -> bytes:
@@ -140,14 +204,21 @@ def write_sums(vendor_dir: Path):
 
 
 def write_readme(vendor_dir: Path):
-    rows = "".join(
-        f"| {pkg['name']} | {pkg['version']} | {pkg['tarball']} |\n" for pkg in PACKAGES
-    )
+    rows = []
+    for pkg in PACKAGES:
+        rows.append(f"| {pkg['name']} | {pkg['version']} | {pkg['tarball']} |\n")
+        for b in pkg.get("bundles", []):
+            rows.append(
+                f"| {b['name']} (bundled in {pkg['name']}) | {b['version']} "
+                f"| {b['tarball']} |\n"
+            )
     (vendor_dir / README_NAME).write_text(
         "# Vendored libraries\n\n"
         "Generated by `scripts/vendor.py`; do not edit by hand. Each package\n"
-        "directory holds its license. `SHA256SUMS` lists every file.\n\n"
-        "| Package | Version | Source |\n| --- | --- | --- |\n" + rows
+        "directory holds its license, and `licenses/` beneath it holds those\n"
+        "of the packages its bundle compiles in. `SHA256SUMS` lists every\n"
+        "file.\n\n"
+        "| Package | Version | Source |\n| --- | --- | --- |\n" + "".join(rows)
     )
 
 
