@@ -1,0 +1,64 @@
+# Plan
+
+Milestones from [docs/SPEC.md](docs/SPEC.md). Delete this file when all
+milestones are done; move lasting rationale into `docs/DESIGN.md`.
+
+## 0. Port ftree into the package
+
+- [x] Seed repo from `walkerh/ftree` history
+- [x] Scaffold: README, LICENSE, pyproject, pre-commit, gitlint, CLAUDE.md
+- [ ] `rules.py`: hide and stub rules from ftree, plus `node_modules` stub
+- [ ] `scan.py`: directory listing entries (stat, hidden reason, collapsed,
+      symlink target and `outside_root`, exec bit)
+- [ ] `tree_cli.py`: `ftree` entry point with unchanged behaviour (stdin
+      mode, pager, `-I`, `-u`, `-d`, `-w`, `-n`)
+- [ ] `[project.scripts]` entries for `ftree` (and `fsb` stub)
+- [ ] Tests for rules, scan, and ftree output; `--run-integration` conftest
+- [ ] Remove the root `ftree` script; fold `docs/ftree.md` into README
+- [ ] Archive `walkerh/ftree` with a README pointing here
+
+## 1. Server
+
+- [ ] CLI: `fsb [PATH] [--port N] [--no-browser]`, URL and tunnel hint
+- [ ] Token, cookie swap (`fsb_PORT`), redirect stripping the token
+- [ ] Host check (hostname only), 405 for non-GET/HEAD
+- [ ] Security headers and app CSP
+- [ ] `/api/list` with `hidden` reasons, `.gitignore` via `git check-ignore`
+- [ ] `lang.py`: shebang and extension detection, with unit tests
+- [ ] `/api/raw` with `max_bytes`, binary sniffing, untrusted-content rules
+- [ ] Path confinement and symlink handling
+- [ ] Tests for each of the above
+
+## 2. List view
+
+- [ ] SPA shell, theme (light/dark/system), breadcrumbs, `#/path` routing
+- [ ] List view, natural sort, folders first, show-hidden toggle
+- [ ] Keyboard navigation (positional and mnemonic bindings), `r` reload
+
+## 3. Source and Markdown viewers
+
+- [ ] Vendor script with pinned versions and checksums
+- [ ] highlight.js viewer: line numbers, soft-wrap toggle
+- [ ] markdown-it viewer: GFM, `html: false`, link rules, source toggle
+- [ ] Truncation notice and load-all; images; metadata panel
+
+## 4. TSV table viewer
+
+- [ ] Tabulator viewer: sort, per-column and global filters, header detection
+
+## 5. Column and tree views
+
+- [ ] Column view with preview pane
+- [ ] Tree view, lazy loading, stubs never auto-expanded
+- [ ] View switching (1/2/3, Ctrl+1/2/3)
+
+## 6. Keymap and help
+
+- [ ] Keymap config object; optional `~/.config/fsb/keys.toml`
+- [ ] `?` overlay showing keys as labelled on the user's layout
+
+## 7. Later
+
+- [ ] Textual TUI sharing `scan.py`, `rules.py`, `lang.py`
+- [ ] Playwright smoke tests
+- [ ] Rewrite `docs/SPEC.md` as `docs/DESIGN.md`
