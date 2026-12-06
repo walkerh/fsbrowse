@@ -162,9 +162,10 @@ function renderSource(text, lang) {
 }
 
 function renderMarkdown(text, filePath) {
+  const { frontMatter, body } = splitFrontMatter(text);
   // A <template> parses inertly: no image loads before URLs are rewritten.
   const template = document.createElement("template");
-  template.innerHTML = markdownRenderer().render(text);
+  template.innerHTML = markdownRenderer().render(body);
   const dir = filePath.slice(0, -1);
   rewriteLinks(template.content, dir, filePath);
   rewriteImages(template.content, dir);
@@ -172,8 +173,25 @@ function renderMarkdown(text, filePath) {
   addTaskCheckboxes(template.content);
   const div = document.createElement("div");
   div.className = "markdown";
+  if (frontMatter !== null) div.append(renderFrontMatter(frontMatter));
   div.append(template.content);
   return div;
+}
+
+// YAML front matter (Jekyll, Hugo, Obsidian properties), shown as a
+// collapsible highlighted block rather than run into the first paragraph.
+function renderFrontMatter(yaml) {
+  const details = document.createElement("details");
+  details.className = "front-matter";
+  details.open = true;
+  const summary = document.createElement("summary");
+  summary.textContent = "Front matter";
+  const pre = document.createElement("pre");
+  const code = document.createElement("code");
+  code.innerHTML = highlightHtml(yaml, "yaml");
+  pre.append(code);
+  details.append(summary, pre);
+  return details;
 }
 
 function renderImage(path) {
@@ -378,6 +396,13 @@ function splitLines(html) {
 }
 
 // Utilities
+
+// Front matter: a "---" first line, up to a closing "---" or "..." line.
+function splitFrontMatter(text) {
+  const match = /^---[ \t]*\n(?:([\s\S]*?)\n)?(?:---|\.\.\.)[ \t]*(?:\n|$)/.exec(text);
+  if (!match) return { frontMatter: null, body: text };
+  return { frontMatter: match[1] ?? "", body: text.slice(match[0].length) };
+}
 
 function fileKind(entry) {
   if (!isOpenableFile(entry)) return "meta";

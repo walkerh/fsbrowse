@@ -472,3 +472,17 @@ button[aria-pressed="true"] {
   font-family: var(--mono);
   overflow-wrap: anywhere;
 }
+
+.markdown .front-matter {
+  margin-bottom: 1rem;
+}
+
+.markdown .front-matter summary {
+  color: var(--muted);
+  font-size: 0.875em;
+  cursor: pointer;
+}
+
+.markdown .front-matter pre {
+  margin-top: 0.4rem;
+}
