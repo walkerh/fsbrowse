@@ -16,6 +16,7 @@
         <select id="view">
           <option value="list">List</option>
           <option value="columns">Columns</option>
+          <option value="tree">Tree</option>
         </select>
       </label>
       <label title="Show hidden entries (.)">
@@ -58,8 +59,9 @@
       </table>
       <p id="status" role="status"></p>
     </section>
-    <section id="column-view" hidden>
-      <div id="columns"></div>
+    <section id="split-view" hidden>
+      <div id="columns" hidden></div>
+      <ul id="tree" role="tree" aria-label="Files" hidden></ul>
       <div id="preview" hidden>
         <p id="preview-status" role="status" hidden></p>
       </div>
@@ -89,7 +91,9 @@
   <script src="/static/vendor/highlight.js/languages/dockerfile.min.js"></script>
   <script src="/static/vendor/markdown-it/markdown-it.min.js"></script>
   <script src="/static/viewer.js"></script>
+  <script src="/static/preview.js"></script>
   <script src="/static/columns.js"></script>
+  <script src="/static/tree.js"></script>
   <script src="/static/help.js"></script>
   <script src="/static/app.js"></script>
 </body>

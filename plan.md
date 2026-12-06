@@ -69,7 +69,8 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
 - [x] Column view with preview pane (a View menu for now; the keys come
       with view switching)
-- [ ] Tree view, lazy loading, stubs never auto-expanded
+- [x] Tree view, lazy loading, stubs never auto-expanded (with the
+      column view's preview pane, now shared in `preview.js`)
 - [ ] View switching (1/2/3, Ctrl+1/2/3)
 
 ## 6. Keymap and help

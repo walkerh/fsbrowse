@@ -232,7 +232,16 @@ a link opens in the reader's own view.
    holding a key down does not fetch every file passed. Listings are
    reused while the selection moves up and down; any other navigation, or
    `r`, fetches them again.
-3. **Tree view**: expandable outline from the root, folders load lazily.
+3. **Tree view**: expandable outline from the root, folders load lazily,
+   beside the same preview pane as the column view (same keys into and
+   out of it, same `f`). The hash names the selected entry, and the
+   folders holding it open on load; nothing else opens by itself, so a
+   stub opens only when asked. W/S move by rows and replace the history
+   entry; D on a closed folder opens it, on an open one steps to its first
+   entry; A on an open folder closes it, otherwise selects the folder
+   holding the selection. Stepping between levels adds a history entry;
+   opening and closing folders does not. Closing a folder keeps its open
+   subfolders for when it reopens. The tree keeps 40% of the width.
 
 Common to all:
 

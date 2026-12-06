@@ -206,17 +206,22 @@ a:hover {
   color: var(--error);
 }
 
-/* Column view: fixed-width columns, then the preview; the whole view
-   scrolls sideways, and each column and the preview scroll on their own. */
+/* Column and tree views: the columns or the tree, then the preview. Each
+   part scrolls on its own; a very narrow window scrolls the whole sideways. */
 
-main.columns-mode {
+main.split-mode {
   overflow: hidden;
 }
 
-#column-view {
+#split-view {
   display: flex;
   height: 100%;
   overflow-x: auto;
+}
+
+#split-view.maximized #columns,
+#split-view.maximized #tree {
+  display: none;
 }
 
 #columns {
@@ -237,19 +242,51 @@ main.columns-mode {
   font-family: var(--mono);
 }
 
-.column a {
+/* The tree keeps 40% of the width whether or not a preview shows, so it
+   does not jump as the selection moves between files and folders. */
+#tree {
+  flex: 0 0 40%;
+  box-sizing: border-box;
+  min-width: 16rem;
+  height: 100%;
+  margin: 0;
+  padding: 0.25rem 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  list-style: none;
+  font-family: var(--mono);
+}
+
+#tree a {
+  padding-left: calc(0.4rem + var(--depth, 0) * 1.1rem);
+}
+
+#tree .twisty {
+  flex: none;
+  width: 1ch;
+  color: var(--muted);
+}
+
+/* Rows, in columns and the tree */
+
+:is(.column, #tree) a {
   display: flex;
   gap: 0.5rem;
-  padding: 0.15rem 0.6rem;
+  padding-block: 0.15rem;
+  padding-inline-end: 0.6rem;
   color: var(--fg);
 }
 
-.column a:hover {
+.column a {
+  padding-inline-start: 0.6rem;
+}
+
+:is(.column, #tree) a:hover {
   background: var(--hover-bg);
   text-decoration: none;
 }
 
-.column .label {
+:is(.column, #tree) .label {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -266,35 +303,40 @@ main.columns-mode {
   content: "stub ›";
 }
 
-.column li.selected a {
+#tree .stub a::after {
+  content: "stub";
+  color: var(--muted);
+}
+
+:is(.column, #tree) li.selected a {
   background: var(--selected-bg);
 }
 
 .column:not(.focused) li.selected a,
-#column-view.preview-focus .column li.selected a {
+#split-view.preview-focus li.selected a {
   background: var(--selected-inactive-bg);
 }
 
-.column .is-dir .label {
+:is(.column, #tree) .is-dir .label {
   color: var(--dir);
   font-weight: 600;
 }
 
-.column .exec .label {
+:is(.column, #tree) .exec .label {
   color: var(--exec);
 }
 
-.column li.hidden {
+:is(.column, #tree) li.hidden {
   opacity: 0.55;
 }
 
-.column li.blocked .label,
-.column li.type-other .label {
+:is(.column, #tree) li.blocked .label,
+:is(.column, #tree) li.type-other .label {
   color: var(--muted);
   font-style: italic;
 }
 
-.column .note {
+:is(.column, #tree) .note {
   padding: 0.3rem 0.6rem;
   color: var(--muted);
   font-family: system-ui, sans-serif;
@@ -321,7 +363,7 @@ main.columns-mode {
   display: inline-block;
 }
 
-#column-view.preview-focus #preview {
+#split-view.preview-focus #preview {
   outline: 2px solid var(--selected-bg);
   outline-offset: -2px;
 }

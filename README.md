@@ -21,9 +21,8 @@ uv tool install git+https://github.com/walkerh/fsbrowse
 
 ## fsb
 
-**Under construction:** the list and column views and the source,
-Markdown, TSV table, and image viewers work; the tree view and the filter
-are still to come.
+**Under construction:** the list, column, and tree views and the source,
+Markdown, TSV table, and image viewers work; the filter is still to come.
 
 ```bash
 fsb                  # serve the current directory and open a browser tab
@@ -66,13 +65,18 @@ or Esc goes back to the listing; `r` reloads the file. Files over 2 MiB
 show their first 2 MiB with a "Load all" button. Markdown renders without
 raw HTML and never loads remote images.
 
-The View menu switches between the list and the column view (remembered
-across launches). In the column view, W/S move within a column and A/D
+The View menu switches between the list, column, and tree views
+(remembered across launches). In the column view, W/S move within a column and A/D
 between columns; selecting a file previews it on the right. D, →, or
 Enter on a file moves the keys into the preview to scroll it; A, ←, or
 Esc returns to the columns. Only the deepest columns that fit are shown,
 so the preview keeps most of the width. `f` (or the Full button)
 maximizes the preview whenever it has the keys, until pressed again.
+
+The tree view has the same preview. D or → opens a folder, and on an
+open folder steps into it; A or ← closes an open folder, else goes to
+the folder above. Clicking a folder's arrow opens or closes it. Stubs
+(`.git`, `.venv`, `node_modules`, ...) open only when asked.
 
 ## ftree
 

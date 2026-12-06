@@ -1,6 +1,6 @@
 // fsb single-page app: list view, breadcrumbs, #/path routing, keyboard.
-// The file viewers are in viewer.js, the column view in columns.js, the
-// key help in help.js.
+// The file viewers are in viewer.js; the column and tree views in
+// columns.js and tree.js, sharing preview.js; the key help in help.js.
 //
 // File names are untrusted: they are inserted with textContent only.
 
@@ -78,19 +78,33 @@ const COLUMN_ACTIONS = {
   maximize: toggleMaximize,
 };
 
-// The column view's preview scrolls like the viewer; going back returns
-// the keys to the columns.
-const PREVIEW_ACTIONS = {
-  ...VIEWER_ACTIONS,
-  parent: () => setColumnFocus("columns"),
-  close: () => setColumnFocus("columns"),
+const TREE_ACTIONS = {
+  up: () => moveTreeSelection(-1),
+  down: () => moveTreeSelection(1),
+  first: () => selectTreeIndex(0),
+  last: () => selectTreeIndex(Infinity),
+  pageUp: () => moveTreeSelection(-treePageSize()),
+  pageDown: () => moveTreeSelection(treePageSize()),
+  parent: treeParent,
+  open: treeOpen,
+  close: () => {}, // clears the filter, once there is one
+  toggleHidden: () => setShowHidden(!state.showHidden),
+  reload: () => route({ keepView: true }),
   maximize: toggleMaximize,
 };
 
-const VIEWS = ["list", "columns"];
+// The column and tree views' preview scrolls like the viewer; going back
+// returns the keys to the columns or tree.
+const PREVIEW_ACTIONS = {
+  ...VIEWER_ACTIONS,
+  parent: () => setPaneFocus("nav"),
+  close: () => setPaneFocus("nav"),
+  maximize: toggleMaximize,
+};
+
+const VIEWS = ["list", "columns", "tree"];
 const SCROLL_STEP = 40; // pixels
-const scroller = () =>
-  viewerScroller() ?? (state.view === "columns" ? el.preview : el.main);
+const scroller = () => viewerScroller() ?? (isSplitMode() ? el.preview : el.main);
 
 const HIDDEN_LABELS = {
   rule: "hidden by rule",
@@ -132,8 +146,8 @@ const collator = new Intl.Collator(undefined, {
 
 const state = {
   path: [], // segments of the current directory or file, decoded
-  view: "list", // the chosen view: list or columns
-  mode: "list", // what is shown: list, file, or columns
+  view: "list", // the chosen view: list, columns, or tree
+  mode: "list", // what is shown: list, file, columns, or tree
   listPath: null, // key of the directory in entries, or null
   entries: [], // everything /api/list returned
   visible: [], // entries shown, in display order
@@ -153,14 +167,17 @@ main();
 function main() {
   for (const id of [
     "crumbs", "view", "show-hidden", "theme", "main", "list-view", "listing",
-    "status", "viewer", "column-view", "columns", "preview", "preview-status",
-    "toggle-max", "help-button", "help", "help-keys", "help-close",
+    "status", "viewer", "split-view", "columns", "tree", "preview",
+    "preview-status", "toggle-max", "help-button", "help", "help-keys",
+    "help-close",
   ]) {
     el[id] = document.getElementById(id);
   }
   el.tbody = el.listing.tBodies[0];
   initViewer();
+  initPane();
   initColumns();
+  initTree();
   initHelp();
   initView();
   initTheme();
@@ -178,8 +195,8 @@ function main() {
 // Routing
 
 // Show whatever the hash names: a directory listing or a file viewer, or in
-// the column view, the columns down to the entry it names. keepView keeps
-// the viewer's toggles and scroll; cached reuses the column view's listings.
+// the column and tree views, the entry it names selected. keepView keeps
+// the viewer's toggles and scroll; cached reuses those views' listings.
 async function route({ keepView = false, cached = false } = {}) {
   const path = parseHash(location.hash);
   const from = state.path;
@@ -200,6 +217,10 @@ async function route({ keepView = false, cached = false } = {}) {
       await showColumns(path, isCurrent, { keepView, cached });
       return;
     }
+    if (state.view === "tree") {
+      await showTree(path, isCurrent, { keepView, cached });
+      return;
+    }
     const entry = await getJson(apiUrl("stat", path));
     if (!isCurrent()) return;
     if (isDir(entry)) {
@@ -217,8 +238,8 @@ async function route({ keepView = false, cached = false } = {}) {
     }
   } catch (err) {
     if (!isCurrent()) return;
-    if (state.view === "columns") {
-      showColumnError(path, err);
+    if (state.view !== "list") {
+      showSplitError(path, err);
     } else {
       showError(path, err);
     }
@@ -244,17 +265,19 @@ function openEntry(entry) {
 
 // Rendering
 
-// The viewer lives in the main area, or in the column view's preview pane,
-// where columns.js decides when it shows.
+// The viewer lives in the main area, or in the column and tree views'
+// preview pane, where preview.js decides when it shows.
 function setMode(mode) {
   state.mode = mode;
-  const inColumns = mode === "columns";
+  const split = isSplitMode();
   el["list-view"].hidden = mode !== "list";
-  el["column-view"].hidden = !inColumns;
-  el.main.classList.toggle("columns-mode", inColumns);
-  const home = inColumns ? el.preview : el.main;
+  el["split-view"].hidden = !split;
+  el.columns.hidden = mode !== "columns";
+  el.tree.hidden = mode !== "tree";
+  el.main.classList.toggle("split-mode", split);
+  const home = split ? el.preview : el.main;
   if (el.viewer.parentElement !== home) home.append(el.viewer);
-  if (!inColumns) el.viewer.hidden = mode !== "file";
+  if (!split) el.viewer.hidden = mode !== "file";
 }
 
 function showError(path, err) {
@@ -445,9 +468,9 @@ function onKeyDown(event) {
 }
 
 function currentActions() {
-  if (state.mode === "columns") {
-    return columns.focus === "preview" ? PREVIEW_ACTIONS : COLUMN_ACTIONS;
-  }
+  if (isSplitMode() && pane.focus === "preview") return PREVIEW_ACTIONS;
+  if (state.mode === "columns") return COLUMN_ACTIONS;
+  if (state.mode === "tree") return TREE_ACTIONS;
   return state.mode === "file" ? VIEWER_ACTIONS : LIST_ACTIONS;
 }
 
@@ -503,7 +526,7 @@ function setShowHidden(on) {
   } catch {
     // Storage unavailable: the choice lasts for this page only.
   }
-  if (state.mode === "columns") {
+  if (isSplitMode()) {
     route({ keepView: true, cached: true });
   } else {
     renderListing(name);
