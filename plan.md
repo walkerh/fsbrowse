@@ -98,16 +98,20 @@ coding.
       `securityLevel: "strict"` and show the SVG through `<img>` from a
       `blob:` URL (adds `blob:` to `img-src`); check whether it needs
       `unsafe-eval`
-- [ ] Copy path: a viewer button (and later a key) that copies the file's
-      absolute path with `navigator.clipboard` (available: loopback is a
-      secure context). Shown always, local or remote: pasted into Chrome it
+- [ ] Copy path: a button (and later a key) that copies an absolute path
+      with `navigator.clipboard` (available: loopback is a secure context).
+      In the viewer it copies the file's path; in a directory view, the
+      selected entry's path, or the current directory's when nothing is
+      selected (a button by the breadcrumbs). Directories copy without a
+      trailing slash. Shown always, local or remote: pasted into Chrome it
       opens a local file with the browser's own handling, so pages that
       need JavaScript (e.g. Sphinx search, which `/site/` cannot run) work;
       on a cluster it is a path to paste into an SSH session. The API is
       root-relative today, so this exposes the root's absolute path to the
       front end for the first time: settle that in the SPEC first (e.g. an
       absolute `root` in `/api/list`, or a `path` field in `/api/stat`).
-      Maybe also copy a directory's path from the list view
+      A lexical path (root joined with the browsed path), not the resolved
+      one, so symlinked directories copy as browsed
 
 ## 8. Later
 
