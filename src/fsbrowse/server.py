@@ -25,6 +25,7 @@ from fsbrowse.scan import Entry, list_dir, make_entry, mark_gitignored
 
 BIND_HOST = "127.0.0.1"
 ALLOWED_HOSTNAMES = {"localhost", "127.0.0.1", "[::1]"}
+PSEUDO_FS_ROOTS = (Path("/proc"), Path("/sys"), Path("/dev"))
 DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 CHUNK_BYTES = 64 * 1024
 STATIC_DIR = Path(__file__).parent / "static"
@@ -75,6 +76,12 @@ def main(argv=None):
     root = Path(args.path)
     if not root.is_dir():
         print(f"fsb: not a directory: {root}", file=sys.stderr)
+        raise SystemExit(2)
+    if is_pseudo_fs(root.resolve()):
+        print(
+            f"fsb: refusing to serve a system pseudo-filesystem: {root}",
+            file=sys.stderr,
+        )
         raise SystemExit(2)
     httpd = make_server(root, args.port)
     url = launch_url(httpd)
@@ -314,11 +321,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def entry_json(self, e: Entry) -> dict:
         target_type = None
-        lang = detect(e.path) if e.type == "file" else None
-        if e.type == "symlink" and not e.outside_root:
-            target_type = resolved_type(e.path)
+        blocked = e.outside_root or is_pseudo_fs(e.path)
+        lang = detect(e.path) if e.type == "file" and not blocked else None
+        if e.type == "symlink" and not blocked:
+            target = safe_resolve(e.path)
+            if target is not None and is_pseudo_fs(target):
+                blocked = True
+            else:
+                target_type = resolved_type(e.path)
             if target_type == "file":
-                lang = detect(e.path.resolve())  # the target's name and shebang
+                lang = detect(target)  # the target's name and shebang
         return {
             "name": e.name,
             "type": e.type,
@@ -330,6 +342,7 @@ class Handler(BaseHTTPRequestHandler):
             "exec": e.exec,
             "lang": lang,
             "outside_root": e.outside_root,
+            "blocked": blocked,
             "target": e.symlink_target,
             "target_type": target_type,
         }
@@ -395,7 +408,16 @@ def confine(root: Path, rel: str) -> Path:
         raise RequestError(404, "Not Found") from None
     if not resolved.is_relative_to(root):
         raise RequestError(403, "Forbidden: outside root")
+    if is_pseudo_fs(resolved):
+        raise RequestError(403, "Forbidden: system pseudo-filesystem")
     return resolved
+
+
+def is_pseudo_fs(resolved: Path) -> bool:
+    """True inside /proc, /sys, or /dev. Their entries are not real files
+    (sizes of 0, endless or side-effecting reads), and /proc exposes the
+    environment and command lines of the user's processes, fsb included."""
+    return any(resolved.is_relative_to(p) for p in PSEUDO_FS_ROOTS)
 
 
 def normalize_rel(rel: str) -> str:
@@ -444,6 +466,13 @@ def raw_content_type(path: Path) -> str:
 def guess_type(path: Path) -> str:
     ctype, _ = mimetypes.guess_type(path.name)
     return ctype or "application/octet-stream"
+
+
+def safe_resolve(path: Path) -> Path | None:
+    try:
+        return path.resolve(strict=True)
+    except (OSError, RuntimeError):
+        return None
 
 
 def resolved_type(path: Path) -> str | None:

@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import threading
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
@@ -285,6 +286,58 @@ def test_symlink_inside_root_is_followed(srv):
     assert request(srv, "/api/list?path=docs_link")[0] == 200
 
 
+@pytest.fixture
+def fake_proc(root, monkeypatch):
+    """A directory inside the root that the server treats as /proc."""
+    proc = root.resolve() / "proc"
+    (proc / "self").mkdir(parents=True)
+    (proc / "self" / "environ").write_text("AWS_SECRET=abc\n")
+    os.symlink("proc/self/environ", root / "env_link")
+    monkeypatch.setattr(fsb, "PSEUDO_FS_ROOTS", (proc,))
+    return proc
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/api/list?path=proc",
+        "/api/list?path=proc/self",
+        "/api/raw?path=proc/self/environ",
+        "/api/stat?path=proc/self/environ",
+        "/api/raw?path=env_link",
+    ],
+)
+def test_pseudo_filesystems_are_forbidden(srv, fake_proc, url):
+    status, _, body = request(srv, url)
+    assert status == 403
+    assert b"AWS_SECRET" not in body
+
+
+def test_pseudo_filesystems_listed_as_blocked(srv, fake_proc):
+    by_name = {e["name"]: e for e in json_get(srv, "/api/list")["entries"]}
+    assert by_name["proc"]["blocked"] is True
+    assert by_name["env_link"]["blocked"] is True
+    assert by_name["env_link"]["target_type"] is None  # never inspected
+    assert by_name["env_link"]["lang"] is None
+    assert by_name["docs"]["blocked"] is False
+    assert by_name["escape"]["blocked"] is True  # outside the root
+
+
+def test_real_pseudo_filesystem_paths():
+    assert fsb.is_pseudo_fs(Path("/proc/self/environ"))
+    assert fsb.is_pseudo_fs(Path("/sys"))
+    assert fsb.is_pseudo_fs(Path("/dev/null"))
+    assert not fsb.is_pseudo_fs(Path("/devices"))
+    assert not fsb.is_pseudo_fs(Path("/home/proc"))
+
+
+def test_main_refuses_pseudo_filesystem_root(capsys):
+    with pytest.raises(SystemExit) as exc:
+        fsb.main(["/dev", "--no-browser"])
+    assert exc.value.code == 2
+    assert "pseudo-filesystem" in capsys.readouterr().err
+
+
 def test_static_cannot_escape_static_dir(srv):
     for path in [
         "/static/../server.py",
@@ -317,7 +370,7 @@ def test_list_entry_fields(srv):
     assert by_name[".venv"]["collapsed"] is True
     assert by_name[".venv"]["hidden"] == "dot"
     assert by_name["data.tsv"]["ext"] == ".tsv"
-    for key in ("size", "mtime", "outside_root", "target", "target_type"):
+    for key in ("size", "mtime", "outside_root", "blocked", "target", "target_type"):
         assert key in tool
 
 

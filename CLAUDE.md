@@ -26,8 +26,8 @@ The "Security model" and "Untrusted file content" sections of
 `docs/SPEC.md` are requirements, not suggestions. Do not loosen them to
 simplify code: the hostname-only Host check, the per-port cookie name,
 `CSP: sandbox` and `text/plain` for active types on `/api/raw`,
-markdown-it `html: false`, the strict app CSP, path confinement, opening
-regular files only, and running git with `core.fsmonitor=false` and no
+markdown-it `html: false`, the strict app CSP, path confinement, refusing
+`/proc`, `/sys`, and `/dev`, opening regular files only, and running git with `core.fsmonitor=false` and no
 inherited `GIT_*` variables (repos under the root are untrusted). Each
 needs a test that fails if the protection is removed; `tests/test_server.py`
 holds them. When adding or changing a protection, check its test by

@@ -34,7 +34,8 @@ fsb --no-browser     # just print the URL
 `fsb` prints a URL containing a secret token. Opening it swaps the token for
 a session cookie, so the token drops out of the address bar. The token works
 until the server stops, so treat the printed URL like a password. The server
-listens on 127.0.0.1 only and never writes to disk.
+listens on 127.0.0.1 only and never writes to disk. It never opens anything
+in `/proc`, `/sys`, or `/dev`, which hold pseudo-files rather than files.
 
 On a remote machine (e.g. a cluster login node), run `fsb --no-browser`
 there and forward the port from your laptop; `fsb` prints the exact `ssh -L`

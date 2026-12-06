@@ -105,6 +105,12 @@ never be executed as part of the app.
   a hostile config and asserts nothing runs.
 - Only regular files are opened. Pipes, sockets, and devices are listed as
   `other` and never read (opening a pipe would block).
+- `/proc`, `/sys`, and `/dev` are never opened or listed, even when the root
+  contains them (e.g. `fsb /`) or a symlink inside the root points there;
+  such entries are listed with `blocked: true` and requests get 403. `fsb`
+  refuses to start with a root inside them. Their entries are not real files
+  (sizes of 0, endless or side-effecting reads), and `/proc` exposes the
+  environment and command lines of the user's processes, fsb's included.
 - Viewers insert file content as text (`textContent`), never as HTML,
   except for output from markdown-it and the highlighter, which escape
   their input.
@@ -130,9 +136,10 @@ pipes, sockets, and devices, which are never opened; from `lstat`),
 (null, or the reason: `rule`, `gitignore`, `dot`, in that precedence),
 `collapsed` (a stub per the shared rules: shown but not recursed into),
 `exec` (executable bit, files only), `lang` (highlight.js id from name,
-extension, or shebang; see below), `outside_root`, `target` (symlink text),
-`target_type` (`dir`, `file`, or null for broken links and links outside the
-root, which are never inspected). For a symlink to a file, `lang` comes from
+extension, or shebang; see below), `outside_root`, `blocked` (cannot be
+opened: outside the root or in a system pseudo-filesystem), `target`
+(symlink text), `target_type` (`dir`, `file`, or null for broken and blocked
+links, which are never inspected). For a symlink to a file, `lang` comes from
 the target.
 
 `/api/stat` returns the same ENTRY `/api/list` would, including the
