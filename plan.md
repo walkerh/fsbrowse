@@ -3,6 +3,9 @@
 Milestones from [docs/SPEC.md](docs/SPEC.md). Delete this file when all
 milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
+Sections 0 to 6 and Copy path make up the MVP, released as 0.1.0. The
+unchecked items in sections 7 and 8 are post-MVP.
+
 ## 0. Port ftree into the package
 
 - [x] Seed repo from `walkerh/ftree` history
