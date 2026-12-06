@@ -206,13 +206,27 @@ nothing visible; the view says how many entries are hidden.
 ## Directory views
 
 All three use the same `/api/list` data; switching is purely front-end.
+The view is a preference (`fsb_pref_view` cookie), not part of the URL, so
+a link opens in the reader's own view.
 
 1. **List view**: one directory, rows with name, type, size, modified date;
    sortable columns. Type is a short kind ("Folder", "Python", "Markdown",
    "PDF", "File"): from `lang`, else the extension; a symlink shows its
-   target's kind.
-2. **Column view** (Miller columns, like Finder): parent directories left,
-   current selection right; selecting a file shows a preview in the last pane.
+   target's kind. `#/dir` lists the directory; `#/dir/file` opens the
+   file's viewer full-page.
+2. **Column view** (Miller columns, like Finder): one column per directory
+   from the root down to the selection, then the selected folder's
+   contents or, for a file, a preview pane holding the file viewer. The
+   hash names the selected entry. Moving up and down replaces the history
+   entry; moving between columns adds one, so back and forward step
+   through folders rather than every row passed. Columns show names only,
+   folders first, then by name; the selected entry stays shown even when
+   hidden. Enter, D, or → on a file moves the keys into the preview, where
+   they scroll as in the viewer; A, ←, Backspace, or Esc return to the
+   columns. The preview loads a moment after the selection settles, so
+   holding a key down does not fetch every file passed. Listings are
+   reused while the selection moves up and down; any other navigation, or
+   `r`, fetches them again.
 3. **Tree view**: expandable outline from the root, folders load lazily.
 
 Common to all:
@@ -314,7 +328,8 @@ records which:
 
 - Plain number and letter keys are ignored while a text input (the filter
   box, the TSV filters) has focus.
-- Inside a viewer, W/S and arrows scroll; A or Esc returns to the listing.
+- Inside a viewer (or the column view's focused preview), W/S and arrows
+  scroll; A or Esc returns to the listing (or the columns).
 - The keymap lives in one config object (and optionally a user file such as
   `~/.config/fsb/keys.toml`) so bindings can be changed without editing code.
 

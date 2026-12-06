@@ -21,9 +21,9 @@ uv tool install git+https://github.com/walkerh/fsbrowse
 
 ## fsb
 
-**Under construction:** the list view and the source, Markdown, and image
-viewers work; the TSV table, column and tree views, and the filter are
-still to come.
+**Under construction:** the list and column views and the source,
+Markdown, TSV table, and image viewers work; the tree view and the filter
+are still to come.
 
 ```bash
 fsb                  # serve the current directory and open a browser tab
@@ -62,6 +62,12 @@ In a file viewer, W/S, the arrows, and PgUp/PgDn scroll; A, ←, Backspace,
 or Esc goes back to the listing; `r` reloads the file. Files over 2 MiB
 show their first 2 MiB with a "Load all" button. Markdown renders without
 raw HTML and never loads remote images.
+
+The View menu switches between the list and the column view (remembered
+across launches). In the column view, W/S move within a column and A/D
+between columns; selecting a file previews it on the right. D, →, or
+Enter on a file moves the keys into the preview to scroll it; A, ←, or
+Esc returns to the columns.
 
 ## ftree
 

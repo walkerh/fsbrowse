@@ -11,6 +11,13 @@
   <header>
     <nav id="crumbs" aria-label="Path"></nav>
     <div class="controls">
+      <label>
+        View
+        <select id="view">
+          <option value="list">List</option>
+          <option value="columns">Columns</option>
+        </select>
+      </label>
       <label title="Show hidden entries (.)">
         <input type="checkbox" id="show-hidden"> Hidden
       </label>
@@ -39,6 +46,12 @@
       </table>
       <p id="status" role="status"></p>
     </section>
+    <section id="column-view" hidden>
+      <div id="columns"></div>
+      <div id="preview" hidden>
+        <p id="preview-status" role="status" hidden></p>
+      </div>
+    </section>
     <section id="viewer" hidden>
       <div class="viewer-bar">
         <span id="viewer-info"></span>
@@ -63,6 +76,7 @@
   <script src="/static/vendor/highlight.js/languages/dockerfile.min.js"></script>
   <script src="/static/vendor/markdown-it/markdown-it.min.js"></script>
   <script src="/static/viewer.js"></script>
+  <script src="/static/columns.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

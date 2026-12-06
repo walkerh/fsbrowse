@@ -67,7 +67,8 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
 ## 5. Column and tree views
 
-- [ ] Column view with preview pane
+- [x] Column view with preview pane (a View menu for now; the keys come
+      with view switching)
 - [ ] Tree view, lazy loading, stubs never auto-expanded
 - [ ] View switching (1/2/3, Ctrl+1/2/3)
 

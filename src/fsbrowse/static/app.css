@@ -12,6 +12,7 @@
   --exec: light-dark(#1a7f37, #7ee787);
   --error: light-dark(#cf222e, #ff7b72);
   --selected-bg: light-dark(#dbe9ff, #2f3f5c);
+  --selected-inactive-bg: light-dark(#e8eaed, #34373c);
   --hover-bg: light-dark(#f3f6fa, #2a2d32);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --code-bg: light-dark(#f6f8fa, #26282c);
@@ -202,6 +203,125 @@ a:hover {
 }
 
 #status.error {
+  color: var(--error);
+}
+
+/* Column view: fixed-width columns, then the preview; the whole view
+   scrolls sideways, and each column and the preview scroll on their own. */
+
+main.columns-mode {
+  overflow: hidden;
+}
+
+#column-view {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+}
+
+#columns {
+  display: flex;
+  flex: none;
+}
+
+.column {
+  flex: none;
+  box-sizing: border-box;
+  width: 16rem;
+  height: 100%;
+  margin: 0;
+  padding: 0.25rem 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  list-style: none;
+  font-family: var(--mono);
+}
+
+.column a {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.15rem 0.6rem;
+  color: var(--fg);
+}
+
+.column a:hover {
+  background: var(--hover-bg);
+  text-decoration: none;
+}
+
+.column .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.column .is-dir a::after {
+  content: "›";
+  color: var(--muted);
+}
+
+.column .stub a::after {
+  content: "stub ›";
+}
+
+.column li.selected a {
+  background: var(--selected-bg);
+}
+
+.column:not(.focused) li.selected a,
+#column-view.preview-focus .column li.selected a {
+  background: var(--selected-inactive-bg);
+}
+
+.column .is-dir .label {
+  color: var(--dir);
+  font-weight: 600;
+}
+
+.column .exec .label {
+  color: var(--exec);
+}
+
+.column li.hidden {
+  opacity: 0.55;
+}
+
+.column li.blocked .label,
+.column li.type-other .label {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.column .note {
+  padding: 0.3rem 0.6rem;
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+}
+
+#preview {
+  flex: 1 0 30rem;
+  height: 100%;
+  overflow: auto;
+}
+
+#preview .viewer-bar {
+  flex-wrap: wrap;
+}
+
+#column-view.preview-focus #preview {
+  outline: 2px solid var(--selected-bg);
+  outline-offset: -2px;
+}
+
+#preview.stale #viewer {
+  opacity: 0.5;
+}
+
+#preview-status {
+  margin: 0.75rem 1rem;
   color: var(--error);
 }
 
