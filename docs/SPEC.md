@@ -359,7 +359,7 @@ records which:
 | Backspace | | Go to parent |
 | Esc | | Close viewer, clear filter |
 | 1 / 2 / 3 | | List / column / tree view |
-| `/` | | Filter current listing (type-to-filter) |
+| `/` | | Filter by name (the header's filter box) |
 | `.` | | Toggle show-hidden (dot, rule-hidden, gitignored) |
 | `r` | | Reload the current view from disk |
 | `f` | | Maximize the column view's preview (toggle) |
@@ -371,6 +371,18 @@ records which:
   keys take no modifier: Ctrl, Cmd, and Alt plus a digit already switch
   desktops (a common macOS setting for Ctrl) or browser tabs (Cmd on macOS,
   Ctrl and Alt on Linux).
+- The filter box matches a case-insensitive substring of the name, live,
+  after the show-hidden toggle. Its scope is the listed folder (list
+  view), the selection's column (column view), or every open folder (tree
+  view, where a folder stays while a row inside it shows). It clears
+  itself when its scope changes (opening another folder, moving to another
+  column), but not on opening a file and coming back. If the selection
+  stops matching, the first match is selected; with no match, the
+  selection stays shown, as a hidden selection does. In the box, ↑/↓ move
+  the selection, Enter returns the keys to the listing with the filter
+  kept, Esc clears it and returns them, and `/` selects the text (no name
+  holds a `/`). In a listing, Esc clears an active filter. Hidden while a
+  file is shown full-page.
 - Inside a viewer (or the column view's focused preview), W/S and arrows
   scroll; A or Esc returns to the listing (or the columns).
 - Sane defaults: the keymap above lives in one config object

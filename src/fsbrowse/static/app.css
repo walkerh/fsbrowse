@@ -108,6 +108,11 @@ a:hover {
   white-space: nowrap;
 }
 
+#filter {
+  width: 12rem;
+  font: inherit;
+}
+
 /* A brief message, e.g. what Copy path copied */
 
 #toast {

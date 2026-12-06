@@ -157,9 +157,8 @@ async function loadOpenFolders(path) {
 // Rendering
 
 function renderTree(path) {
-  tree.rows = [];
   tree.hiddenCount = 0;
-  addRows([], path);
+  tree.rows = treeRows([], path, activeFilter()); // app.js
   const key = dirKey(path);
   tree.selected = tree.rows.findIndex((row) => dirKey(row.path) === key);
   const items = tree.rows.map(makeTreeRow);
@@ -177,21 +176,28 @@ function renderTree(path) {
 }
 
 // Rows for a folder's entries, depth first through the open folders. The
-// selection and the folders holding it show even when hidden.
-function addRows(dir, path) {
+// selection and the folders holding it show even when hidden or not
+// matching the filter (text, lowercased); otherwise, with a filter, a row
+// shows if its name matches or a row inside it shows.
+function treeRows(dir, path, text) {
   const entries = pane.listings.get(dirKey(dir));
-  if (!entries) return;
+  if (!entries) return [];
   const depth = dir.length;
   const onPath = path.length > depth && dir.every((name, i) => name === path[i]);
   const visible = sortedVisible(entries, onPath ? path[depth] : null);
   tree.hiddenCount += entries.length - visible.length;
+  const rows = [];
   for (const entry of visible) {
     const child = [...dir, entry.name];
     const key = dirKey(child);
     const open = isDir(entry) && tree.expanded.has(key) && pane.listings.has(key);
-    tree.rows.push({ entry, path: child, depth, open });
-    if (open) addRows(child, path);
+    const inner = open ? treeRows(child, path, text) : [];
+    const holdsSelection = onPath && entry.name === path[depth];
+    if (matchesFilter(entry.name, text) || inner.length || holdsSelection) {
+      rows.push({ entry, path: child, depth, open }, ...inner);
+    }
   }
+  return rows;
 }
 
 function makeTreeRow(row, index) {
@@ -214,7 +220,12 @@ function treeNotes() {
   const notes = [];
   if (tree.notice) notes.push(tree.notice);
   tree.notice = "";
-  if (!tree.rows.length && !tree.hiddenCount) notes.push("Empty folder.");
+  const text = state.filter.text.toLowerCase();
+  if (text && !tree.rows.some((row) => matchesFilter(row.entry.name, text))) {
+    notes.push("No matches in open folders.");
+  } else if (!tree.rows.length && !tree.hiddenCount) {
+    notes.push("Empty folder.");
+  }
   if (tree.hiddenCount) {
     const noun = tree.hiddenCount === 1 ? "entry" : "entries";
     notes.push(`${tree.hiddenCount} hidden ${noun} in open folders (press .)`);
@@ -258,6 +269,13 @@ function onTreeDoubleClick(event) {
   } else {
     setPaneFocus("preview");
   }
+}
+
+// Filter (see applyFilter in app.js)
+
+// The first row shown whose own name matches the filter text.
+function firstTreeMatch(text) {
+  return tree.rows.find((row) => matchesFilter(row.entry.name, text))?.path;
 }
 
 // Helpers

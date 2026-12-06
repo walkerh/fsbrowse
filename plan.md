@@ -53,6 +53,9 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
       "binary": that needs a sniff per file, which only `/api/stat` does.
       Sortable by type then name, still folders-first. The column and tree
       views reuse the same kind function
+- [x] Filter (`/`): substring of the name in the list view's folder, the
+      column view's selected column, and the tree's open folders; Esc
+      clears it, and it clears itself when its scope changes
 
 ## 3. Source and Markdown viewers
 
@@ -76,7 +79,7 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
 ## 6. Keymap and help
 
-- [x] Keymap config object (`keymap.py`, served as `/api/keys`); optional
+- [x] Keymap config object (`keymap.py`, served in `/api/config`); optional
       `~/.config/fsb/keys.toml` overriding it per action, and
       `fsb --write-keys [--force]` to write one with the defaults
       commented out

@@ -21,8 +21,8 @@ uv tool install git+https://github.com/walkerh/fsbrowse
 
 ## fsb
 
-**Under construction:** the list, column, and tree views and the source,
-Markdown, TSV table, and image viewers work; the filter is still to come.
+List, column, and tree views of a directory, with source, Markdown, TSV
+and CSV table, and image viewers, and HTML pages opened in their own tab.
 
 ```bash
 fsb                  # serve the current directory and open a browser tab
@@ -44,8 +44,8 @@ command. On Linux without a display it skips opening a browser on its own.
 ### Keys
 
 Movement keys are positional: W/A/S/D means those physical keys on any
-layout (`,` `A` `O` `E` on Dvorak). `.`, `r`, `f`, `c`, `?`, and the digits
-are the characters typed.
+layout (`,` `A` `O` `E` on Dvorak). `/`, `.`, `r`, `f`, `c`, `?`, and the
+digits are the characters typed.
 
 | Key | Action |
 | --- | --- |
@@ -53,6 +53,7 @@ are the characters typed.
 | Home / End, PgUp / PgDn | First / last, page up / down |
 | D, →, Enter | Open folder or file |
 | A, ←, Backspace | Go to parent |
+| `/` | Filter by name; Enter keeps the filter, Esc clears it |
 | `.` | Toggle hidden entries (dot-files, rule-hidden, gitignored) |
 | `r` | Reload the listing from disk |
 | `f` | Maximize the column or tree view's preview (toggle) |
@@ -80,6 +81,12 @@ closes. `fsb` refuses to start if the file names an unknown action or key,
 or binds one key to two actions.
 
 Click a column heading to sort by it; folders always come first.
+
+The filter matches any part of a name, ignoring case, as you type; ↑ and
+↓ move the selection without leaving the box. It filters the current
+folder in the list view, the selection's column in the column view, and
+every open folder in the tree view (keeping the folders that hold a
+match). Opening another folder clears it.
 
 Copy path copies the selected entry's path (in the list view, the folder
 itself when it is empty) as you launched `fsb`, symlinks not resolved.

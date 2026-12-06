@@ -14,6 +14,7 @@ let KEYMAP = [];
 
 // Actions that do the same in every view.
 const GLOBAL_ACTIONS = {
+  filter: () => focusFilter(),
   copyPath: () => copyPath(),
   viewList: () => setView("list"),
   viewColumns: () => setView("columns"),
@@ -30,7 +31,7 @@ const LIST_ACTIONS = {
   pageDown: () => moveSelection(pageSize()),
   parent: goParent,
   open: () => openEntry(state.visible[state.selected]),
-  close: () => {}, // clears the filter, once there is one
+  close: clearFilter,
   toggleHidden: () => setShowHidden(!state.showHidden),
   reload: () => route(),
   maximize: () => {}, // the column view's preview only
@@ -61,7 +62,7 @@ const COLUMN_ACTIONS = {
   pageDown: () => moveColumnSelection(columnPageSize()),
   parent: columnParent,
   open: columnOpen,
-  close: () => {}, // clears the filter, once there is one
+  close: clearFilter,
   toggleHidden: () => setShowHidden(!state.showHidden),
   reload: () => route({ keepView: true }),
   maximize: toggleMaximize,
@@ -76,7 +77,7 @@ const TREE_ACTIONS = {
   pageDown: () => moveTreeSelection(treePageSize()),
   parent: treeParent,
   open: treeOpen,
-  close: () => {}, // clears the filter, once there is one
+  close: clearFilter,
   toggleHidden: () => setShowHidden(!state.showHidden),
   reload: () => route({ keepView: true }),
   maximize: toggleMaximize,
@@ -142,6 +143,9 @@ const state = {
   visible: [], // entries shown, in display order
   selected: 0, // index into visible
   showHidden: false,
+  // Names shown must contain text (case-insensitive). scope: what it
+  // filters (see filterScope); it clears when that changes.
+  filter: { text: "", scope: null },
   root: null, // the root's absolute path as launched, from /api/config
   sort: { key: "name", dir: 1 },
   lastSelected: new Map(), // directory key -> name selected there
@@ -159,7 +163,7 @@ function main() {
     "crumbs", "view", "show-hidden", "theme", "main", "list-view", "listing",
     "status", "viewer", "split-view", "columns", "tree", "preview",
     "preview-status", "toggle-max", "help-button", "help", "help-keys",
-    "help-close", "copy-path", "toast",
+    "help-close", "copy-path", "toast", "filter",
   ]) {
     el[id] = document.getElementById(id);
   }
@@ -172,6 +176,7 @@ function main() {
   initView();
   initTheme();
   initShowHidden();
+  initFilter();
   for (const th of el.listing.tHead.rows[0].cells) {
     th.addEventListener("click", () => setSort(th.dataset.key));
   }
@@ -280,6 +285,7 @@ function setMode(mode) {
   const home = split ? el.preview : el.main;
   if (el.viewer.parentElement !== home) home.append(el.viewer);
   if (!split) el.viewer.hidden = mode !== "file";
+  el.filter.hidden = mode === "file"; // a full-page file has no listing
 }
 
 function showError(path, err) {
@@ -292,8 +298,11 @@ function showError(path, err) {
 }
 
 function renderListing(selectName) {
+  const text = activeFilter();
   state.visible = sortEntries(
-    state.entries.filter((e) => state.showHidden || !e.hidden),
+    state.entries.filter(
+      (e) => (state.showHidden || !e.hidden) && matchesFilter(e.name, text),
+    ),
   );
   el.tbody.replaceChildren(...state.visible.map(makeRow));
   renderSortIndicator();
@@ -388,6 +397,9 @@ function renderStatus() {
   const parts = [];
   if (!state.entries.length) {
     parts.push("Empty directory.");
+  } else if (state.filter.text) {
+    const n = state.visible.length;
+    parts.push(`${n} ${n === 1 ? "match" : "matches"} for “${state.filter.text}” (Esc clears).`);
   } else if (!state.visible.length) {
     parts.push("No visible entries.");
   }
@@ -481,6 +493,88 @@ function onRowDoubleClick(event) {
   if (event.target.closest("a")) return; // the link already opened it
   const row = event.target.closest("tr");
   if (row) openEntry(state.visible[Number(row.dataset.index)]);
+}
+
+// Filter
+
+function initFilter() {
+  el.filter.addEventListener("input", () => {
+    state.filter = { text: el.filter.value, scope: filterScope() };
+    applyFilter();
+  });
+  el.filter.addEventListener("keydown", onFilterKey);
+}
+
+function focusFilter() {
+  if (state.mode === "file") return; // nothing to filter
+  if (isSplitMode()) setPaneFocus("nav");
+  el.filter.focus();
+  el.filter.select();
+}
+
+function clearFilter() {
+  if (!state.filter.text) return;
+  state.filter.text = "";
+  el.filter.value = "";
+  applyFilter();
+}
+
+// In the box, ↑ and ↓ move the selection; Enter hands the keys back to
+// the listing, keeping the filter; Esc clears it and hands them back. No
+// name holds a "/", so it selects the text to retype, as from the listing.
+function onFilterKey(event) {
+  if (event.key === "/") {
+    event.preventDefault();
+    el.filter.select();
+  } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    event.preventDefault();
+    currentActions()[event.key === "ArrowUp" ? "up" : "down"]();
+  } else if (event.key === "Enter" || event.key === "Escape") {
+    event.preventDefault();
+    if (event.key === "Escape") clearFilter();
+    el.filter.blur();
+  }
+}
+
+// Show the listing with the filter applied. If the selection no longer
+// matches, select the first entry that does.
+async function applyFilter() {
+  if (state.mode === "list") {
+    renderListing(selectedName());
+    return;
+  }
+  if (!isSplitMode()) return;
+  const seq = state.loadSeq;
+  await route({ keepView: true, cached: true });
+  if (seq + 1 !== state.loadSeq) return; // something else routed meanwhile
+  const text = state.filter.text.toLowerCase();
+  const name = state.path[state.path.length - 1];
+  if (!text || name === undefined || matchesFilter(name, text)) return;
+  const first = state.mode === "columns" ? firstColumnMatch(text) : firstTreeMatch(text);
+  if (first) selectPath(first, { replace: true });
+}
+
+// The filter's text, lowercased, if it applies to what is shown; a filter
+// left from another scope is cleared first.
+function activeFilter() {
+  if (state.filter.text && state.filter.scope !== filterScope()) {
+    state.filter.text = "";
+    el.filter.value = "";
+  }
+  return state.filter.text.toLowerCase();
+}
+
+// What the filter applies to: the listed folder, the selection's column,
+// or (in the tree) every open folder.
+function filterScope() {
+  if (state.mode === "list") return "list:" + state.listPath;
+  if (state.mode === "columns") return "columns:" + dirKey(state.path.slice(0, -1));
+  if (state.mode === "tree") return "tree";
+  return null;
+}
+
+function matchesFilter(name, text) {
+  return !text || name.toLowerCase().includes(text);
 }
 
 // Copy path

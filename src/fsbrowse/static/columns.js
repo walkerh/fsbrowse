@@ -139,8 +139,11 @@ function renderColumns(path, lists, child) {
     columns.dirs.map((col, i) => [dirKey(col.path), el.columns.children[i]?.scrollTop]),
   );
   columns.dirs = [];
-  const nodes = lists.map((entries, i) => makeColumn(path.slice(0, i), entries, path[i]));
-  if (child !== undefined) nodes.push(makeColumn(path, child, null));
+  const text = activeFilter(); // app.js; for the selection's column only
+  const nodes = lists.map((entries, i) =>
+    makeColumn(path.slice(0, i), entries, path[i], i === path.length - 1 ? text : ""),
+  );
+  if (child !== undefined) nodes.push(makeColumn(path, child, null, ""));
   el.columns.replaceChildren(...nodes);
   nodes[path.length - 1]?.classList.add("focused");
   columns.dirs.forEach((col, i) => {
@@ -151,11 +154,14 @@ function renderColumns(path, lists, child) {
   applyPaneLayout();
 }
 
-// One column. entries is null while the listing loads.
-function makeColumn(dirPath, entries, selectedName) {
+// One column. entries is null while the listing loads. text: the filter,
+// lowercased; the selection shows even if it does not match.
+function makeColumn(dirPath, entries, selectedName, text) {
   const ul = document.createElement("ul");
   ul.className = "column";
-  const visible = entries ? sortedVisible(entries, selectedName) : [];
+  const visible = (entries ? sortedVisible(entries, selectedName) : []).filter(
+    (e) => matchesFilter(e.name, text) || e.name === selectedName,
+  );
   const selected = visible.findIndex((e) => e.name === selectedName);
   columns.dirs.push({ path: dirPath, visible, selected });
   visible.forEach((entry, i) => {
@@ -170,7 +176,9 @@ function makeColumn(dirPath, entries, selectedName) {
   } else {
     const hidden = entries.filter((e) => e.hidden).length;
     if (!entries.length) notes.push("Empty folder.");
-    else if (!visible.length) notes.push("No visible entries.");
+    else if (text && !visible.some((e) => matchesFilter(e.name, text))) {
+      notes.push("No matches.");
+    } else if (!visible.length) notes.push("No visible entries.");
     if (hidden && !state.showHidden) notes.push(`${hidden} hidden (press .)`);
   }
   for (const text of notes) {
@@ -202,6 +210,16 @@ function onColumnClick(event) {
 function onColumnDoubleClick(event) {
   const li = event.target.closest("li[data-index]");
   if (li && !li.classList.contains("is-dir")) setPaneFocus("preview");
+}
+
+// Filter (see applyFilter in app.js)
+
+// The first entry of the selection's column matching the filter text.
+function firstColumnMatch(text) {
+  const dir = state.path.slice(0, -1);
+  const entries = pane.listings.get(dirKey(dir)) ?? [];
+  const first = sortedVisible(entries, null).find((e) => matchesFilter(e.name, text));
+  return first && [...dir, first.name];
 }
 
 // Helpers
