@@ -15,8 +15,8 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 - [x] `[project.scripts]` entry for `ftree`
 - [x] Tests for rules, scan, and ftree output; `--run-integration` conftest
 - [x] Remove the root `ftree` script; fold `docs/ftree.md` into README
-- [ ] Archive `walkerh/ftree` with a README pointing here (after `main`
-      has the port)
+- [x] Archive `walkerh/ftree` with a README pointing here; tag
+      `ftree-final` marks its last standalone commit
 
 ## 1. Server
 
