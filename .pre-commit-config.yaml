@@ -1,3 +1,6 @@
+# Hooks without their own `stages` would otherwise also run at commit-msg.
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
