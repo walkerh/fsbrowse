@@ -13,6 +13,9 @@ classifiers = [
     "Operating System :: POSIX :: Linux",
 ]
 
+[project.scripts]
+ftree = "fsbrowse.tree_cli:main"
+
 [project.urls]
 Repository = "https://github.com/walkerh/fsbrowse"
 
