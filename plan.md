@@ -3,16 +3,6 @@
 Milestones from [docs/SPEC.md](docs/SPEC.md). Delete this file when all
 milestones are done; move lasting rationale into `docs/DESIGN.md`.
 
-## To discuss
-
-- [ ] Type column in the list view (and later the column and tree views).
-      What should it show? Candidates: Finder-style kinds ("Folder",
-      "Python", "Markdown", "PNG image", "Symlink"); the raw `lang` id or
-      extension; or a short tag adding "exec" or "→ dir". All the data is
-      already in each entry (`type`, `target_type`, `lang`, `ext`, `exec`,
-      `binary` via stat), so it is front-end only. Also: sortable, and how
-      it interacts with folders-first.
-
 ## 0. Port ftree into the package
 
 - [x] Seed repo from `walkerh/ftree` history
@@ -51,6 +41,17 @@ milestones are done; move lasting rationale into `docs/DESIGN.md`.
 - [x] List view, natural sort, folders first, show-hidden toggle, count of
       hidden entries (a gitignored directory may show nothing otherwise)
 - [x] Keyboard navigation (positional and mnemonic bindings), `r` reload
+- [ ] Type column: Name | Type | Size | Modified, front-end only (every
+      field needed is already in the entry). Short kinds: "Folder" for
+      directories; for files a label map over `lang` ("Python", "Shell",
+      "Markdown", "TSV", "JSON", ...), else the uppercased extension
+      ("PDF", "PNG", "GZ"), else "File". Kind only, no trait suffixes:
+      executable and stub keep their row styles, and a symlink shows its
+      target's kind (Name already shows `→ target`); a broken or blocked
+      link is "Link", and a pipe, socket, or device is "Other". Not
+      "binary": that needs a sniff per file, which only `/api/stat` does.
+      Sortable by type then name, still folders-first. The column and tree
+      views reuse the same kind function
 
 ## 3. Source and Markdown viewers
 

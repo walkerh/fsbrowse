@@ -207,8 +207,10 @@ nothing visible; the view says how many entries are hidden.
 
 All three use the same `/api/list` data; switching is purely front-end.
 
-1. **List view**: one directory, rows with name, size, modified date; sortable
-   columns.
+1. **List view**: one directory, rows with name, type, size, modified date;
+   sortable columns. Type is a short kind ("Folder", "Python", "Markdown",
+   "PDF", "File"): from `lang`, else the extension; a symlink shows its
+   target's kind.
 2. **Column view** (Miller columns, like Finder): parent directories left,
    current selection right; selecting a file shows a preview in the last pane.
 3. **Tree view**: expandable outline from the root, folders load lazily.
