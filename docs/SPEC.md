@@ -1,8 +1,9 @@
 # Local File Browser: Spec
 
-A personal, read-only file system browser served from localhost. Launched from a
-directory the way `jupyter notebook` is: start it, a browser tab opens, and you
-browse that directory tree with good viewers and keyboard navigation.
+A personal, read-only file system browser served from localhost. One
+long-running server per user and host serves the home directory; `fsb` in
+any directory opens a browser tab there, and you browse with good viewers
+and keyboard navigation, up to the root and back down.
 
 Project, repo, and PyPI package: `fsbrowse` (`fsb` on PyPI is taken).
 Commands: `fsb` (web browser) and `ftree` (terminal tree, migrated from
@@ -10,7 +11,9 @@ Commands: `fsb` (web browser) and `ftree` (terminal tree, migrated from
 
 ## Goals
 
-- Launch in the current directory (or a given path); open the default browser.
+- Start one server and leave it running; open a tab on the current
+  directory (or a given path) in the default browser, as often as wanted,
+  with no new process each time.
 - Read-only. No create, rename, move, delete, or upload, ever.
 - Finder-style directory views: list, columns, tree.
 - Good viewers for source code, Markdown, and TSV/CSV.
@@ -29,48 +32,144 @@ Commands: `fsb` (web browser) and `ftree` (terminal tree, migrated from
 ## Launch and CLI
 
 ```
-fsb [PATH] [--port N] [--no-browser] [--help]
-fsb --write-keys [--force]
+fsb [PATH] [--no-browser]              open PATH (default .) in the browser
+fsb url [PATH]                         print PATH's URL, with the token
+fsb start [--root DIR] [--port N]      start the server in the background
+fsb serve [--root DIR] [--port N]      run the server in the foreground
+fsb status                             report whether the server is running
+fsb stop                               stop the server
+fsb write-keys [--force]               write the keymap file
 ```
 
-- `PATH` defaults to the current directory. It becomes the **root**; nothing
-  outside it is ever served.
-- `--port` defaults to an OS-assigned free port (bind to port 0, read it back).
-- On start, print the full URL (with token) to the terminal, then open it in
-  the default browser unless `--no-browser`.
-- With `--no-browser`, also print an SSH tunnelling hint, e.g.
-  `ssh -L PORT:localhost:PORT HOST`. On Linux with no `DISPLAY` or
-  `WAYLAND_DISPLAY`, behave as `--no-browser` (a text browser would take over
-  the terminal).
-- `--write-keys` writes the keymap file (see "Keyboard") with every
-  action's defaults commented out, and exits. It fails if the file exists,
-  unless `--force`.
-- A keymap file that cannot be used (bad TOML, unknown action or key, a
-  key bound twice) stops `fsb` at startup with a message naming the
-  problem, rather than silently falling back.
-- Stdout is line-buffered so the URL appears at once when piped or logged.
-- Ctrl-C shuts down cleanly.
+Every command and subcommand has its own `--help` (argparse
+subparsers). A first argument that names a subcommand is the subcommand;
+`fsb ./start` opens a directory called `start`. Running `fsb` once per
+directory used to start a server each time; that behaviour is gone, not
+kept as an option.
+
+### The server
+
+- One server per user per host. It serves the **root**: `$HOME`, unless
+  `--root` or `root` in the config file names another directory (`/` is
+  allowed). Nothing outside the root is ever served. The root may not be
+  inside `/proc`, `/sys`, or `/dev`.
+- The port is fixed: `--port`, else `port` in the config file, else the
+  default, 8471 (arbitrary; chosen to avoid common development ports such
+  as Jupyter's 8888). A fixed port keeps bookmarks working; the token, not
+  the port, is the protection. If the port is taken, `start` fails with a
+  message naming it and the config key, rather than picking another.
+- `start` is idempotent: if a verified server (see "State file") is
+  already running, it says so, with its root and port, and exits 0. Else
+  it removes any stale state file, spawns `fsb serve` with the same
+  options in a new session (`start_new_session`, stdin from `/dev/null`,
+  stdout and stderr to the log file), and waits until the server
+  answers verification, or fails after a few seconds and shows the end of
+  the log.
+- `serve` runs in the foreground (for `start`, for debugging, and for a
+  launchd or systemd unit). It writes the state file after binding and
+  removes it on SIGTERM, SIGINT, or exit, if the file still names its own
+  pid. The bind is the lock: of two servers started at once, the second
+  fails to bind and writes nothing.
+- `status` reports running (root, port, pid, start time), not running, or
+  a stale state file (which it removes). Exit status 0, 1, and 1.
+- `stop` verifies the server, sends SIGTERM to its pid, and waits for the
+  state file to go. Verifying first means a recycled pid is never
+  signalled.
+- The keymap and config file are read when the server starts; changes
+  take effect on restart. A keymap or config file that cannot be used (bad
+  TOML, unknown key or action, a key bound twice) stops `start` and
+  `serve` with a message naming the problem, rather than silently falling
+  back.
+- Stdout is line-buffered so log lines appear at once.
 - Python, packaged with `uv`, runnable as `uv tool install fsbrowse` /
-  `uvx --from fsbrowse fsb`.
-- Proper `--help` via argparse. Top-down function ordering (main first).
+  `uvx --from fsbrowse fsb`. Top-down function ordering (main first).
+
+### Opening a tab
+
+- `fsb [PATH]` reads the state file and verifies the server. If none is
+  running, it prints `fsb: no server running; start one with: fsb start`
+  to stderr and exits 1. It never starts one itself.
+- `PATH` (default `.`) may be a directory or a file. It is made absolute
+  lexically and expressed relative to the server's root; if that fails
+  (e.g. the shell's `$PWD` goes through a symlink), the resolved path is
+  tried against the resolved root. A path outside the root, or missing,
+  is an error naming the root.
+- The URL is `http://127.0.0.1:PORT/?token=TOKEN#/REL`, with each segment
+  of `REL` encoded as the front end's hashes are. The hash never reaches
+  the server, and the browser keeps it across the token redirect, so the
+  tab opens at `REL` with the root still above it. A file opens in its
+  viewer.
+- `fsb` opens the URL with `webbrowser`, so the current default browser is
+  used and gets its own session cookie. With `--no-browser`, or on Linux
+  with no `DISPLAY` or `WAYLAND_DISPLAY` (a text browser would take over
+  the terminal), it prints the URL and an SSH tunnelling hint
+  (`ssh -L PORT:localhost:PORT HOST`) instead. `fsb url` prints the URL
+  only, for scripts.
+
+### State file and config file
+
+- State: `$XDG_STATE_HOME/fsb/server-HOSTNAME.json` (default
+  `~/.local/state/fsb/`), holding `pid`, `port`, `root`, `token`, and
+  `started`. The hostname is in the name because a home directory on a
+  cluster is shared by many login nodes, each of which can run its own
+  server; `fsb` reads only its own host's file. The directory is created
+  `0700` and the file written `0600` (created with that mode, then renamed
+  into place, never widened afterwards). The log is `server-HOSTNAME.log`
+  beside it, truncated by each `start`.
+- Holding the token on disk is acceptable: whoever can read the file can
+  already read the files the server serves.
+- Config: `$XDG_CONFIG_HOME/fsb/config.toml` (default
+  `~/.config/fsb/config.toml`), optional, with `port` (integer) and `root`
+  (path, `~` expanded). Command-line options override it. Unknown keys are
+  an error.
+
+### Verification
+
+Before `fsb`, `start`, `status`, or `stop` trusts the state file, or sends
+the token anywhere, it checks the server:
+
+1. The pid is alive (`os.kill(pid, 0)`). If not, the state file is stale.
+2. `GET /api/hello?nonce=N`, with a fresh random nonce, answers with
+   `HMAC-SHA256(token, "fsb-hello:" + N)` in hex. The endpoint needs the
+   Host check but no session, and reveals nothing about the token.
+
+If the pid is alive but the answer is missing or wrong, something else
+holds the port (on a shared host, possibly another user's process waiting
+for a token): report that and never open the URL. Without this check, a
+process that bound the port while the server was down would receive the
+token from the next `fsb`.
 
 ## Security model (Jupyter-style)
 
 - Bind to `127.0.0.1` only. Never `0.0.0.0`.
-- At startup generate a token with `secrets.token_urlsafe(32)`.
-- Launch URL: `http://127.0.0.1:PORT/?token=TOKEN`.
+- At startup generate a token with `secrets.token_urlsafe(32)`. It lasts
+  for the server's lifetime and is stored only in the state file (see
+  "State file and config file").
+- Launch URL: `http://127.0.0.1:PORT/?token=TOKEN#/REL`.
 - First request with a valid token: set a session cookie named `fsb_PORT`
-  for the server's port (`HttpOnly`, `SameSite=Strict`, `Path=/`). Cookies
-  are not port-scoped, so the port in the name keeps concurrent instances
-  from overwriting each other. Then redirect to the same URL with
-  the token stripped, so it drops out of the address bar and history.
+  for the server's port (`HttpOnly`, `SameSite=Strict`, `Path=/`, and a
+  `Max-Age` of 400 days, the most browsers honour, so it survives quitting
+  the browser). Cookies are not port-scoped, so the port in the name keeps
+  servers on different ports (other hosts tunnelled in) from overwriting
+  each other. Then redirect to the same URL with the token stripped, so it
+  drops out of the address bar and history.
+- In practice the session lasts until the server restarts: one `fsb` per
+  browser after a restart, and every bookmark in that browser works again.
 - Every request (pages, API, raw files) requires the cookie or the token,
-  except `/site/` URLs, which carry their own capability (see "Pages in
-  their own tab"). Otherwise 403. Compare with `secrets.compare_digest`.
+  except `/api/hello` (see "Verification") and `/site/` URLs, which carry
+  their own capability (see "Pages in their own tab"). Otherwise 403, whose
+  text says to run `fsb` to sign in (a stale bookmark after a restart is
+  the usual cause). Compare with `secrets.compare_digest`.
 - Check that the `Host` header's hostname is `localhost`, `127.0.0.1`, or
   `[::1]` (defends against DNS rebinding). Ignore the port: through an SSH
   tunnel the browser sends the local forwarded port, not the server's.
-- Token lives only in memory; a restart invalidates old sessions.
+- The session secret lives only in memory; a restart invalidates old
+  sessions.
+- Exposure: a server rooted at `$HOME` and running all day exposes more
+  than one rooted at a project for an afternoon (`~/.ssh` among it, read
+  only, behind the token). This is the same as running a server on `~`
+  continuously; every other protection here is unchanged. `--root` narrows
+  it when wanted.
 - Response headers: a tight `Content-Security-Policy`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `X-Frame-Options: DENY`, `Cross-Origin-Resource-Policy: same-origin`, on
@@ -117,9 +216,9 @@ never be executed as part of the app.
 - Only regular files are opened. Pipes, sockets, and devices are listed as
   `other` and never read (opening a pipe would block).
 - `/proc`, `/sys`, and `/dev` are never opened or listed, even when the root
-  contains them (e.g. `fsb /`) or a symlink inside the root points there;
-  such entries are listed with `blocked: true` and requests get 403. `fsb`
-  refuses to start with a root inside them. Their entries are not real files
+  contains them (e.g. `fsb start --root /`) or a symlink inside the root
+  points there; such entries are listed with `blocked: true` and requests
+  get 403. The server refuses to start with a root inside them. Their entries are not real files
   (sizes of 0, endless or side-effecting reads), and `/proc` exposes the
   environment and command lines of the user's processes, fsb's included.
 - Viewers insert file content as text (`textContent`), never as HTML,
@@ -133,7 +232,7 @@ images resolve, and it must stay out of the app's origin. `/api/page?path=REL`
 (session required) redirects to `/site/CAP/REL`, which serves the tree
 under these rules:
 
-- `CAP` is a third per-launch secret (`secrets.token_urlsafe(32)`, distinct
+- `CAP` is a third per-server secret (`secrets.token_urlsafe(32)`, distinct
   from the token and session), compared with `secrets.compare_digest`. It
   grants read access to the whole root, in place of the cookie: the sandbox
   gives the page an opaque origin, so the browser sends its subresource
@@ -168,6 +267,7 @@ Keep the server thin. It lists and serves; all rendering happens in the browser.
 | `GET /api/stat?path=REL` | JSON: one ENTRY plus `binary` |
 | `GET /api/raw?path=REL[&max_bytes=N][&download=1]` | File bytes |
 | `GET /api/page?path=REL` | 302 to the file's `/site/` URL |
+| `GET /api/hello?nonce=N` | Hex HMAC proving the token (see "Verification"); no session needed |
 | `GET /api/config` | JSON: `{"root": ABS, "keys": [{"key" or "code": K, "action": A}, ...]}` |
 | `GET /site/CAP/REL` | A file rendered as a page (see "Pages in their own tab") |
 | `GET /static/...` | App JS/CSS and vendored libraries |
@@ -188,7 +288,7 @@ links, which are never inspected). For a symlink to a file, `lang` comes from
 the target.
 
 `/api/config` is fetched once at startup. `root` is the root's absolute
-path as launched (made absolute and normalized lexically, symlinks not
+path as configured (made absolute and normalized lexically, symlinks not
 resolved), so a copied path reads as browsed; it is the only absolute path
 the API exposes, and every other path stays root-relative. `keys` is the
 keymap (see "Keyboard").
@@ -407,8 +507,9 @@ records which:
   tests check. Nothing is downloaded at install or run time.
 - Theme: light, dark, or system (default), chosen in the UI and remembered in
   an `fsb_pref_theme` cookie (other preferences use the same prefix). Not
-  `localStorage`: that is per origin, and each launch's new port is a new
-  origin, while cookies ignore the port. CSS custom properties with
+  `localStorage`: that is per origin, and a server on another port (another
+  host tunnelled in, or a changed `port`) is a new origin, while cookies
+  ignore the port. CSS custom properties with
   `light-dark()`; the highlight.js token colours are defined the same way in
   `app.css` rather than as separate vendored theme files.
 - Tests: pytest for the server (token flow, cookie swap, Host check, path
@@ -427,7 +528,9 @@ src/fsbrowse/
   gitignore.py  # `git check-ignore` per directory
   keymap.py     # default keys, merged with the user's keys.toml
   tree_cli.py   # `ftree` entry point (rich)
-  server.py     # `fsb` entry point (web)
+  cli.py        # `fsb` entry point: subcommands, opening tabs
+  daemon.py     # state file, config file, verification, start/stop
+  server.py     # the HTTP server (`fsb serve`)
   static/       # SPA + vendored JS
 ```
 
@@ -450,7 +553,9 @@ a README pointing here.
 7. More viewers: SVG (image and source), PDF, and Mermaid diagrams, once
    each has a design that keeps file content from running on the app's
    origin.
-8. Later: interactive Textual TUI sharing `scan.py`, `rules.py`, and
+8. One long-running server per user and host, and `fsb` opening tabs on
+   it (see "Launch and CLI").
+9. Later: interactive Textual TUI sharing `scan.py`, `rules.py`, and
    `lang.py`, with the same keymap.
 
 ## Open questions
