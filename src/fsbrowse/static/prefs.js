@@ -2,8 +2,8 @@
 // loaded synchronously in <head>).
 //
 // Preferences live in cookies, not localStorage: storage is per origin, and
-// fsb picks a new port (so a new origin) on each launch, while cookies
-// ignore the port.
+// a server on another port (another host tunnelled in, or a changed port)
+// is another origin, while cookies ignore the port.
 
 "use strict";
 

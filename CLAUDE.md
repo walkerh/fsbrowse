@@ -4,8 +4,14 @@
 
 `fsbrowse` is one package with two commands:
 
-- `fsb`: a read-only, loopback-only web file browser (Jupyter-style token
-  launch), `server.py`. The server and API are done. The front end in
+- `fsb`: a read-only, loopback-only web file browser. One long-running
+  server per user and host serves `$HOME`; `fsb [PATH]` opens a tab on it
+  with the token in the URL and the path in the hash. `cli.py` has the
+  subcommands (`start`, `serve`, `status`, `stop`, `url`, `write-keys`;
+  a first argument that is not one of them means `open`), `daemon.py` the
+  config file, the private state file holding the token (per host), and
+  verification (`/api/hello`: an HMAC proving the token, checked before
+  the token is sent anywhere), and `server.py` the HTTP server. The front end in
   `static/` has the list view, routing, and the filter (`app.js`), the column and tree
   views (`columns.js`, `tree.js`) and the preview pane they share, which
   hosts the viewer (`preview.js`), the key help
@@ -41,9 +47,12 @@ simplify code: the hostname-only Host check, the per-port cookie name,
 markdown-it `html: false`, the strict app CSP, the `/site/`
 capability, sandbox, and own-origin-only CSP, path confinement, refusing
 `/proc`, `/sys`, and `/dev`, opening regular files only, and running git with `core.fsmonitor=false` and no
-inherited `GIT_*` variables (repos under the root are untrusted). Each
-needs a test that fails if the protection is removed; `tests/test_server.py`
-holds them. `scripts/mutation_check.py` removes each protection in turn and
+inherited `GIT_*` variables (repos under the root are untrusted), and on
+the client side the `0600` state file in a `0700` directory and verifying
+the server (`daemon.check`) before `open`, `url`, or `stop` acts on it.
+Each needs a test that fails if the protection is removed;
+`tests/test_server.py`, `tests/test_daemon.py`, and `tests/test_cli.py`
+hold them. `scripts/mutation_check.py` removes each protection in turn and
 confirms a test fails; run it after changing security code, and when adding
 or changing a protection, add or update its mutation there.
 

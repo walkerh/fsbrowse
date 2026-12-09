@@ -58,7 +58,7 @@ CODE_NAMES = {
     "Tab",
 }  # fmt: skip
 
-# Top of the file `fsb --write-keys` writes.
+# Top of the file `fsb write-keys` writes.
 CONFIG_HEADER = """\
 # fsb keymap. Uncomment a line and edit it to change that action's keys;
 # actions left commented out keep their defaults. An empty list unbinds.
@@ -67,7 +67,7 @@ CONFIG_HEADER = """\
 # (KeyboardEvent.key). A longer name such as "KeyW" or "ArrowUp" matches
 # the key's place on the keyboard (KeyboardEvent.code). Esc always closes.
 #
-# Remove this file, or regenerate it with `fsb --write-keys --force`, to
+# Remove this file, or regenerate it with `fsb write-keys --force`, to
 # get the defaults back.
 """
 
@@ -118,8 +118,13 @@ def default_keymap() -> list[dict]:
 
 
 def config_path() -> Path:
+    return config_dir() / "keys.toml"
+
+
+def config_dir() -> Path:
+    """`$XDG_CONFIG_HOME/fsb`, default `~/.config/fsb`."""
     base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
-    return Path(base) / "fsb" / "keys.toml"
+    return Path(base) / "fsb"
 
 
 def merge(overrides: dict) -> dict[str, list[str]]:

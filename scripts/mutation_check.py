@@ -22,6 +22,8 @@ REPO = Path(__file__).resolve().parent.parent
 SERVER = "src/fsbrowse/server.py"
 GITIGNORE = "src/fsbrowse/gitignore.py"
 SCAN = "src/fsbrowse/scan.py"
+DAEMON = "src/fsbrowse/daemon.py"
+CLI = "src/fsbrowse/cli.py"
 PYTEST_TIMEOUT_SECONDS = 120
 
 # name: (file, old, new)
@@ -44,7 +46,7 @@ MUTATIONS = {
     ),
     "session required": (SERVER, "if not self.has_session():", "if False:"),
     "cookie per port": (SERVER, 'f"fsb_{self.port}"', '"fsb"'),
-    "cookie HttpOnly": (SERVER, '"HttpOnly; SameSite=Strict; Path=/"', '"Path=/"'),
+    "cookie HttpOnly": (SERVER, '"HttpOnly; SameSite=Strict; Path=/; "', '"Path=/; "'),
     "405 for others": (
         SERVER,
         "return self.reject_method",
@@ -121,10 +123,48 @@ MUTATIONS = {
         "if False:",
     ),
     "pseudo-fs root refused": (
-        SERVER,
-        "if is_pseudo_fs(root.resolve()):",
+        DAEMON,
+        "if is_pseudo_fs(path.resolve()):",
         "if False:",
     ),
+    "cookie outlives browser": (SERVER, 'f"Max-Age={COOKIE_MAX_AGE}"', '""'),
+    "hello hides token": (
+        SERVER,
+        'body = (hello_digest(self.server.token, nonce) + "\\n").encode()',
+        'body = (self.server.token + "\\n").encode()',
+    ),
+    "hello after host check": (
+        SERVER,
+        "        try:\n            if not self.host_ok():\n",
+        "        try:\n"
+        "            if self.path.startswith('/api/hello'):\n"
+        "                return self.api_hello(parse_qs(urlsplit(self.path).query))\n"
+        "            if not self.host_ok():\n",
+    ),
+    "client checks hello": (
+        DAEMON,
+        'if not same_secret(answer, hello_digest(state["token"], nonce)):',
+        "if False:",
+    ),
+    "open needs verified server": (
+        CLI,
+        "    if status == RUNNING:\n        return state\n",
+        "    if status in (RUNNING, FOREIGN):\n        return state\n",
+    ),
+    "stop needs verified server": (
+        CLI,
+        "    if status == FOREIGN:\n"
+        "        raise DaemonError(daemon.foreign_message(state))\n"
+        "    if status in (ABSENT, STALE):\n",
+        "    if status in (ABSENT, STALE):\n",
+    ),
+    "state file private": (
+        DAEMON,
+        "os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)",
+        "os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)",
+    ),
+    "state dir private": (DAEMON, "    path.chmod(0o700)\n", ""),
+    "state pid sane": (DAEMON, 'and state["pid"] > 1\n', ""),
 }
 
 
