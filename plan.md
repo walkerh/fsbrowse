@@ -134,36 +134,36 @@ One server per user and host, rooted at `$HOME`; `fsb [PATH]` opens tabs
 on it. See the SPEC's "Launch and CLI". A breaking CLI change, released as
 0.2.0.
 
-- [ ] Split the CLI: `cli.py` (entry point, argparse subparsers, `--help`
+- [x] Split the CLI: `cli.py` (entry point, argparse subparsers, `--help`
       on each), `daemon.py` (state, config, verification, start/stop),
       `server.py` keeps the HTTP server; `[project.scripts]` points at
       `cli.py`. `--write-keys` becomes `fsb write-keys`
-- [ ] Config file `~/.config/fsb/config.toml` (`port`, `root`); unknown
+- [x] Config file `~/.config/fsb/config.toml` (`port`, `root`); unknown
       keys and bad values are errors; options override it
-- [ ] `fsb serve`: root `$HOME` by default, fixed port (default 8471),
+- [x] `fsb serve`: root `$HOME` by default, fixed port (default 8471),
       clear message when the port is taken; writes the state file
       (`0700` dir, `0600` file, write-then-rename) after binding; removes
       it on SIGTERM/SIGINT/exit only if it names its own pid
-- [ ] `/api/hello?nonce=N`: HMAC of the token, no session, Host check
-- [ ] Verification in the client: pid alive, then the HMAC; a live pid
+- [x] `/api/hello?nonce=N`: HMAC of the token, no session, Host check
+- [x] Verification in the client: pid alive, then the HMAC; a live pid
       with a wrong answer is reported and the token never sent
-- [ ] `fsb start` (idempotent; spawn `serve` detached, log file, wait for
+- [x] `fsb start` (idempotent; spawn `serve` detached, log file, wait for
       verification, show the log tail on failure), `fsb status`,
       `fsb stop` (verify before signalling)
-- [ ] `fsb [PATH]` and `fsb url [PATH]`: path to root-relative hash
+- [x] `fsb [PATH]` and `fsb url [PATH]`: path to root-relative hash
       (lexical, then resolved), files open in the viewer, error outside
       the root or with no server; `--no-browser` and the no-display rule
       print the URL and the SSH hint
-- [ ] Session cookie gets `Max-Age=34560000`; the 403 text says to run
+- [x] Session cookie gets `Max-Age=34560000`; the 403 text says to run
       `fsb`
-- [ ] Smoke test: the hash survives the token redirect in Chromium
-- [ ] Tests: state-file modes, stale and foreign state files, hostname in
+- [x] Smoke test: the hash survives the token redirect in Chromium
+- [x] Tests: state-file modes, stale and foreign state files, hostname in
       the state file name, the HMAC endpoint, path-to-hash cases, CLI
       dispatch (`fsb ./start`); spawn tests marked integration
-- [ ] Mutations in `scripts/mutation_check.py`: client skips the HMAC
+- [x] Mutations in `scripts/mutation_check.py`: client skips the HMAC
       check; state file written with default permissions; `/api/hello`
       returns the token or requires no Host check
-- [ ] README and CLAUDE.md updated for the new workflow
+- [x] README and CLAUDE.md updated for the new workflow
 
 ## 9. Later
 

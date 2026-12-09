@@ -1,32 +1,26 @@
-"""`fsb`: a read-only file browser served on localhost.
+"""The `fsb` HTTP server: a read-only file browser served on localhost.
 
 Security model (see docs/SPEC.md, "Security model" and "Untrusted file
 content"): loopback bind, a startup token exchanged for a per-port session
 cookie, a hostname-only Host check against DNS rebinding, GET/HEAD only,
 path confinement to the root, and file bytes served so the browser never
-runs them as part of the app.
+runs them as part of the app. Starting, stopping, and the state file are
+in `daemon.py`; the command line is in `cli.py`.
 """
 
-import argparse
+import hashlib
+import hmac
 import json
 import mimetypes
 import os
 import posixpath
 import secrets
-import sys
 import traceback
-import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit, urlunsplit
 
-from fsbrowse.keymap import (
-    KeymapError,
-    config_path,
-    default_keymap,
-    load_keymap,
-    write_config,
-)
+from fsbrowse.keymap import default_keymap
 from fsbrowse.lang import SNIFF_BYTES, detect, is_binary, looks_binary
 from fsbrowse.scan import Entry, list_dir, make_entry, mark_gitignored
 
@@ -35,6 +29,14 @@ ALLOWED_HOSTNAMES = {"localhost", "127.0.0.1", "[::1]"}
 PSEUDO_FS_ROOTS = (Path("/proc"), Path("/sys"), Path("/dev"))
 DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 CHUNK_BYTES = 64 * 1024
+# The session outlives a browser restart; a server restart still ends it,
+# since the session secret is new each time. 400 days is the most browsers
+# honour.
+COOKIE_MAX_AGE = 400 * 24 * 60 * 60
+HELLO_PREFIX = b"fsb-hello:"
+MAX_NONCE = 128
+# Usually a bookmark from before the server restarted.
+NO_SESSION = "Forbidden: not signed in. Run `fsb` in a terminal to sign in."
 STATIC_DIR = Path(__file__).parent / "static"
 
 APP_CSP = "; ".join(
@@ -91,109 +93,23 @@ STATIC_TYPES = {
 }
 
 
-# Entry point
-
-
-def main(argv=None):
-    args = parse_args(argv)
-    # Show the URL promptly even when stdout is a pipe or log file.
-    sys.stdout.reconfigure(line_buffering=True)
-    if args.write_keys:
-        return write_keys(args.force)
-    root = Path(args.path)
-    if not root.is_dir():
-        print(f"fsb: not a directory: {root}", file=sys.stderr)
-        raise SystemExit(2)
-    if is_pseudo_fs(root.resolve()):
-        print(
-            f"fsb: refusing to serve a system pseudo-filesystem: {root}",
-            file=sys.stderr,
-        )
-        raise SystemExit(2)
-    try:
-        keymap = load_keymap()
-    except KeymapError as e:
-        print(f"fsb: bad keymap: {e}", file=sys.stderr)
-        raise SystemExit(2) from None
-    httpd = make_server(root, args.port, keymap)
-    url = launch_url(httpd)
-    print(f"Serving {httpd.root}")
-    print(f"    {url}")
-    if args.no_browser or not can_open_browser():
-        print_tunnel_hint(httpd)
-    else:
-        webbrowser.open(url)
-    print("Press Ctrl-C to stop.")
-    try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        print("\nShutting down.")
-    finally:
-        httpd.server_close()
-
-
-def parse_args(argv=None):
-    parser = argparse.ArgumentParser(
-        prog="fsb",
-        description="Browse a directory tree, read-only, in your web browser.",
-        epilog=(
-            "The server binds to 127.0.0.1 only. To use it on a remote host, "
-            "run with --no-browser there and forward the port over SSH."
-        ),
-    )
-    parser.add_argument(
-        "path", nargs="?", default=".", help="Root directory (default: .)"
-    )
-    parser.add_argument(
-        "--port", type=int, default=0, help="Port to listen on (default: any free)"
-    )
-    parser.add_argument(
-        "--no-browser", action="store_true", help="Do not open a web browser"
-    )
-    parser.add_argument(
-        "--write-keys",
-        action="store_true",
-        help=f"Write {config_path()} with the default keys, commented out, and exit",
-    )
-    parser.add_argument(
-        "--force", action="store_true", help="With --write-keys: overwrite the file"
-    )
-    return parser.parse_args(argv)
-
-
-def write_keys(force: bool):
-    try:
-        path = write_config(force=force)
-    except FileExistsError as e:
-        print(f"fsb: {e.filename} exists (--force overwrites it)", file=sys.stderr)
-        raise SystemExit(1) from None
-    print(f"Wrote {path}")
+# Public API
 
 
 def make_server(
     root: Path, port: int = 0, keymap: list[dict] | None = None
 ) -> "FsbServer":
-    """`keymap` defaults to the built-in one (no user file)."""
+    """`keymap` defaults to the built-in one (no user file). The caller
+    checks the root (see `daemon.resolve_settings`)."""
     return FsbServer(root, port, keymap or default_keymap())
 
 
-def launch_url(httpd: "FsbServer") -> str:
-    return f"http://{BIND_HOST}:{httpd.port}/?token={httpd.token}"
-
-
-def can_open_browser() -> bool:
-    """False on Linux without a display, where `webbrowser` might start a
-    text browser in this terminal."""
-    if sys.platform != "linux":
-        return True
-    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-
-
-def print_tunnel_hint(httpd: "FsbServer"):
-    port = httpd.port
-    print("From another machine, forward the port and open the URL there:")
-    print(f"    ssh -L {port}:localhost:{port} HOST")
-    print(f"    http://localhost:{port}/?token={httpd.token}")
+def hello_digest(token: str, nonce: str) -> str:
+    """What `/api/hello` answers: proof that the server holds `token`,
+    without revealing it, so a client can check the server before sending
+    the token (see docs/SPEC.md, "Verification")."""
+    message = HELLO_PREFIX + nonce.encode()
+    return hmac.new(token.encode(), message, hashlib.sha256).hexdigest()
 
 
 # Server
@@ -266,10 +182,12 @@ class Handler(BaseHTTPRequestHandler):
             if url.path.startswith("/site/"):
                 return self.site(url.path)
             query = parse_qs(url.query, keep_blank_values=True)
+            if url.path == "/api/hello":
+                return self.api_hello(query)
             if "token" in query:
                 return self.exchange_token(url, query)
             if not self.has_session():
-                raise RequestError(403, "Forbidden")
+                raise RequestError(403, NO_SESSION)
             self.route(url.path, query)
         except RequestError as e:
             self.send_text(e.code, e.message)
@@ -312,9 +230,20 @@ class Handler(BaseHTTPRequestHandler):
         location = urlunsplit(("", "", url.path, urlencode(query, doseq=True), ""))
         cookie = (
             f"{self.server.cookie_name}={self.server.session}; "
-            "HttpOnly; SameSite=Strict; Path=/"
+            "HttpOnly; SameSite=Strict; Path=/; "
+            f"Max-Age={COOKIE_MAX_AGE}"
         )
         self.send_redirect(location, {"Set-Cookie": cookie})
+
+    def api_hello(self, query):
+        """Prove the token without a session, so clients can verify this
+        server before sending it the token."""
+        nonce = query_value(query, "nonce")
+        if not nonce or len(nonce) > MAX_NONCE:
+            raise RequestError(400, "Bad nonce")
+        body = (hello_digest(self.server.token, nonce) + "\n").encode()
+        ctype = "text/plain; charset=utf-8"
+        self.send_body(200, body, ctype, {"Cache-Control": "no-store"})
 
     def has_session(self) -> bool:
         for header in self.headers.get_all("Cookie") or []:

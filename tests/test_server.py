@@ -9,12 +9,11 @@ import shutil
 import subprocess
 import threading
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import pytest
 
 from fsbrowse import server as fsb
-from fsbrowse.keymap import config_text, default_keymap
+from fsbrowse.keymap import default_keymap
 
 SECRET = "TOP-SECRET-OUTSIDE-ROOT\n"
 
@@ -58,13 +57,6 @@ def srv(root):
 # Launch and token exchange
 
 
-def test_launch_url_is_loopback_with_token(srv):
-    url = urlsplit(fsb.launch_url(srv))
-    assert url.hostname == "127.0.0.1"
-    assert url.port == srv.port
-    assert url.query == f"token={srv.token}"
-
-
 def test_server_binds_loopback_only(srv):
     assert srv.server_address[0] == "127.0.0.1"
 
@@ -75,7 +67,7 @@ def test_valid_token_sets_cookie_and_strips_token(srv):
     assert headers["Location"] == "/"
     cookie = headers["Set-Cookie"]
     assert cookie.startswith(f"fsb_{srv.port}={srv.session};")
-    for attr in ("HttpOnly", "SameSite=Strict", "Path=/"):
+    for attr in ("HttpOnly", "SameSite=Strict", "Path=/", "Max-Age=34560000"):
         assert attr in cookie
 
 
@@ -121,6 +113,38 @@ def test_no_credentials_is_forbidden(srv, path):
     status, _, body = request(srv, path, cookie=False)
     assert status == 403
     assert b"a\tb" not in body
+    assert b"Run `fsb`" in body  # a stale bookmark says how to sign in
+
+
+# Verification
+
+
+def test_hello_proves_the_token_without_a_session(srv):
+    status, headers, body = request(srv, "/api/hello?nonce=abc", cookie=False)
+    assert status == 200
+    answer = body.decode().strip()
+    assert answer == fsb.hello_digest(srv.token, "abc")
+    assert srv.token not in answer
+    assert "Set-Cookie" not in headers
+    assert_security_headers(headers)
+
+
+def test_hello_depends_on_the_token_and_nonce():
+    assert fsb.hello_digest("t", "n") != fsb.hello_digest("u", "n")
+    assert fsb.hello_digest("t", "n") != fsb.hello_digest("t", "m")
+
+
+@pytest.mark.parametrize("query", ["", "?nonce=", "?nonce=" + "x" * 129])
+def test_hello_needs_a_nonce(srv, query):
+    assert request(srv, "/api/hello" + query, cookie=False)[0] == 400
+
+
+def test_hello_checks_host(srv):
+    status, _, body = request(
+        srv, "/api/hello?nonce=abc", cookie=False, host="evil.example"
+    )
+    assert status == 403
+    assert fsb.hello_digest(srv.token, "abc").encode() not in body
 
 
 def test_cookie_grants_access(srv):
@@ -333,13 +357,6 @@ def test_real_pseudo_filesystem_paths():
     assert fsb.is_pseudo_fs(Path("/dev/null"))
     assert not fsb.is_pseudo_fs(Path("/devices"))
     assert not fsb.is_pseudo_fs(Path("/home/proc"))
-
-
-def test_main_refuses_pseudo_filesystem_root(capsys):
-    with pytest.raises(SystemExit) as exc:
-        fsb.main(["/dev", "--no-browser"])
-    assert exc.value.code == 2
-    assert "pseudo-filesystem" in capsys.readouterr().err
 
 
 def test_static_cannot_escape_static_dir(srv):
@@ -732,74 +749,13 @@ def test_config_root_keeps_symlinks_and_normalizes(tmp_path, monkeypatch):
         httpd.server_close()
 
 
-# CLI
+# Parsing
 
 
 def test_hostname_of():
     assert fsb.hostname_of("LocalHost:8080") == "localhost"
     assert fsb.hostname_of("[::1]:8080") == "[::1]"
     assert fsb.hostname_of("[::1") == ""
-
-
-def test_main_rejects_non_directory(tmp_path, capsys):
-    with pytest.raises(SystemExit) as exc:
-        fsb.main([str(tmp_path / "nope"), "--no-browser"])
-    assert exc.value.code == 2
-    assert "not a directory" in capsys.readouterr().err
-
-
-def test_main_rejects_bad_keymap(tmp_path, config_home, capsys):
-    path = config_home / "fsb" / "keys.toml"
-    path.parent.mkdir()
-    path.write_text('nope = ["x"]\n')
-    with pytest.raises(SystemExit) as exc:
-        fsb.main([str(tmp_path), "--no-browser"])
-    assert exc.value.code == 2
-    err = capsys.readouterr().err
-    assert "bad keymap" in err
-    assert "nope" in err
-
-
-def test_write_keys_creates_config(config_home, capsys):
-    fsb.main(["--write-keys"])
-    path = config_home / "fsb" / "keys.toml"
-    assert path.read_text() == config_text()
-    assert str(path) in capsys.readouterr().out
-
-
-def test_write_keys_refuses_to_overwrite(config_home, capsys):
-    path = config_home / "fsb" / "keys.toml"
-    path.parent.mkdir()
-    path.write_text("mine\n")
-    with pytest.raises(SystemExit) as exc:
-        fsb.main(["--write-keys"])
-    assert exc.value.code == 1
-    assert "--force" in capsys.readouterr().err
-    assert path.read_text() == "mine\n"
-
-
-def test_write_keys_force_overwrites(config_home):
-    path = config_home / "fsb" / "keys.toml"
-    path.parent.mkdir()
-    path.write_text("mine\n")
-    fsb.main(["--write-keys", "--force"])
-    assert path.read_text() == config_text()
-
-
-def test_tunnel_hint_names_port_and_token(srv, capsys):
-    fsb.print_tunnel_hint(srv)
-    out = capsys.readouterr().out
-    assert f"ssh -L {srv.port}:localhost:{srv.port}" in out
-    assert f"http://localhost:{srv.port}/?token={srv.token}" in out
-
-
-def test_no_browser_on_linux_without_display(monkeypatch):
-    monkeypatch.setattr(fsb.sys, "platform", "linux")
-    monkeypatch.delenv("DISPLAY", raising=False)
-    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    assert not fsb.can_open_browser()
-    monkeypatch.setenv("DISPLAY", ":0")
-    assert fsb.can_open_browser()
 
 
 # Helpers

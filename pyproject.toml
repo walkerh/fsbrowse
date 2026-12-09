@@ -1,6 +1,6 @@
 [project]
 name = "fsbrowse"
-version = "0.1.1.dev0"
+version = "0.2.0.dev0"
 description = "Read-only localhost file browser (fsb) and terminal tree (ftree)"
 readme = "README.md"
 license = "MIT"
@@ -14,7 +14,7 @@ classifiers = [
 ]
 
 [project.scripts]
-fsb = "fsbrowse.server:main"
+fsb = "fsbrowse.cli:main"
 ftree = "fsbrowse.tree_cli:main"
 
 [project.urls]

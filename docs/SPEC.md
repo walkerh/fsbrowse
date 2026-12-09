@@ -32,7 +32,7 @@ Commands: `fsb` (web browser) and `ftree` (terminal tree, migrated from
 ## Launch and CLI
 
 ```
-fsb [PATH] [--no-browser]              open PATH (default .) in the browser
+fsb [open] [PATH] [--no-browser]       open PATH (default .) in the browser
 fsb url [PATH]                         print PATH's URL, with the token
 fsb start [--root DIR] [--port N]      start the server in the background
 fsb serve [--root DIR] [--port N]      run the server in the foreground
@@ -42,8 +42,9 @@ fsb write-keys [--force]               write the keymap file
 ```
 
 Every command and subcommand has its own `--help` (argparse
-subparsers). A first argument that names a subcommand is the subcommand;
-`fsb ./start` opens a directory called `start`. Running `fsb` once per
+subparsers). A first argument that names a subcommand is the subcommand,
+and any other means `open`; `fsb ./start` opens a directory called
+`start`. Running `fsb` once per
 directory used to start a server each time; that behaviour is gone, not
 kept as an option.
 

@@ -4,9 +4,9 @@ A personal, read-only file system browser served from localhost, plus
 `ftree`, a terminal directory tree. Both share the same rules for which
 entries to hide and which directories to show without recursing into.
 
-- `fsb [PATH]`: start a loopback-only web server on `PATH` and open it in
-  the browser, Jupyter-style. Works over SSH port forwarding. **Under
-  construction**; the design is in [docs/SPEC.md](docs/SPEC.md).
+- `fsb [PATH]`: open `PATH` in the browser, through one loopback-only web
+  server that serves your home directory and stays running. Works over SSH
+  port forwarding. The design is in [docs/SPEC.md](docs/SPEC.md).
 - `ftree [PATH]`: print a directory tree with permissions and sizes.
 
 macOS and Linux only. MIT licensed.
@@ -25,21 +25,42 @@ List, column, and tree views of a directory, with source, Markdown, TSV
 and CSV table, and image viewers, and HTML pages opened in their own tab.
 
 ```bash
-fsb                  # serve the current directory and open a browser tab
-fsb ~/projects       # serve another directory
-fsb --port 8888      # fixed port (default: any free port)
-fsb --no-browser     # just print the URL
+fsb start            # start the server (once; says so if already running)
+fsb                  # open the current directory in a browser tab
+fsb ~/projects/x.md  # open another directory, or a file in its viewer
+fsb url docs         # print the URL instead
+fsb status           # is it running? (exit 1 if not)
+fsb stop
 ```
 
-`fsb` prints a URL containing a secret token. Opening it swaps the token for
-a session cookie, so the token drops out of the address bar. The token works
-until the server stops, so treat the printed URL like a password. The server
-listens on 127.0.0.1 only and never writes to disk. It never opens anything
-in `/proc`, `/sys`, or `/dev`, which hold pseudo-files rather than files.
+The server serves your home directory on port 8471, and a tab opened on a
+directory can go up from there to the top. `fsb start --root DIR --port N`,
+or `root` and `port` in `~/.config/fsb/config.toml`, choose others:
 
-On a remote machine (e.g. a cluster login node), run `fsb --no-browser`
-there and forward the port from your laptop; `fsb` prints the exact `ssh -L`
-command. On Linux without a display it skips opening a browser on its own.
+```toml
+root = "~"
+port = 8471
+```
+
+`fsb serve` runs the server in the foreground instead (for debugging, or a
+launchd or systemd unit). There is one server per user per host. `fsb`
+never starts it: with no server running it says so and exits 1.
+
+The server's secret token is in `~/.local/state/fsb/server-HOST.json`
+(under `$XDG_STATE_HOME` if set), readable only by you, with its log
+beside it. `fsb` puts the token in each URL it opens; opening one swaps it
+for a session cookie, so it drops out of the address bar. The cookie lasts
+until the server restarts, so bookmarks keep working; after a restart, run
+`fsb` once in each browser. Before sending the token, `fsb` checks that the
+server on the port proves it holds the token, so nothing else that grabbed
+the port can collect it. The server listens on 127.0.0.1 only and writes
+nothing but its state file and log. It never opens anything in `/proc`,
+`/sys`, or `/dev`, which hold pseudo-files rather than files.
+
+On a remote machine (e.g. a cluster login node), run `fsb start` there,
+then `fsb --no-browser`, and forward the port from your laptop; it prints
+the exact `ssh -L` command. On Linux without a display `fsb` does this on
+its own.
 
 ### Keys
 
@@ -61,7 +82,7 @@ digits are the characters typed.
 | `1` / `2` / `3` | List / column / tree view |
 | `?` | Show the keys (also the `?` button); Esc, Q, or `?` closes |
 
-To change them, run `fsb --write-keys`. It writes
+To change them, run `fsb write-keys`. It writes
 `~/.config/fsb/keys.toml` (under `$XDG_CONFIG_HOME` if set) listing every
 action with its default keys, commented out; it will not overwrite an
 existing file unless you add `--force`. Uncomment and edit the actions you
@@ -77,7 +98,8 @@ help = "h"                   # one character: the character typed
 A one-character key is the character typed; a longer name is a
 [`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/UI_Events/Keyboard_event_code_values)
 (a key's place on the keyboard). `[]` unbinds an action. Esc always
-closes. `fsb` refuses to start if the file names an unknown action or key,
+closes. The server reads the file when it starts (so restart it after a
+change), and refuses to start if the file names an unknown action or key,
 or binds one key to two actions.
 
 Click a column heading to sort by it; folders always come first.
@@ -89,7 +111,7 @@ every open folder in the tree view (keeping the folders that hold a
 match). Opening another folder clears it.
 
 Copy path copies the selected entry's path (in the list view, the folder
-itself when it is empty) as you launched `fsb`, symlinks not resolved.
+itself when it is empty) as you browsed to it, symlinks not resolved.
 Paste it into Chrome's address bar to open a page with JavaScript working,
 which `fsb`'s own Page tab cannot run, or into an SSH session on a
 cluster.
